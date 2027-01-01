@@ -24,3 +24,8 @@ RUN set -eux; \
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm; ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx; node --version; npm --version
+
+# Coding agents. Sign in inside the container: no account or key from the host is copied in.
+ARG CLAUDE_CODE=2.1.358
+ARG PASEO=0.23.2
+RUN set -eux; npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE}" "@getpaseo/cli@${PASEO}"; npm cache clean --force; claude --version; paseo --version
