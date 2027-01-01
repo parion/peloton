@@ -1,12 +1,15 @@
 package com.redrock.ride;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.health.connect.HealthConnectManager;
 import android.os.Bundle;
 import android.text.format.DateUtils;
+import android.view.WindowInsetsController;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -26,6 +29,10 @@ public final class PhoneActivity extends Activity {
         super.onCreate(b);
         page = new LinearLayout(this); page.setOrientation(LinearLayout.VERTICAL); int p = (int) (24 * getResources().getDisplayMetrics().density); page.setPadding(p, p, p, p);
         ScrollView s = new ScrollView(this); s.addView(page); setContentView(s);
+        if ((getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES) {   // dark clock and icons on the light page
+            int dark = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            getWindow().getInsetsController().setSystemBarsAppearance(dark, dark);
+        }
     }
     @Override protected void onResume() { super.onResume(); draw(); if (paired() && missing().isEmpty()) sync(); }
     @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) { super.onRequestPermissionsResult(q, p, r); draw(); }   // onResume follows and syncs
@@ -62,10 +69,19 @@ public final class PhoneActivity extends Activity {
             if (!busy) button("Sync now", this::sync);
             try {
                 JSONArray r = new JSONArray(cfg.getString("riders", "[]")); if (r.length() > 0) text("Who are you on the bike?", 18);
-                for (int i = 0; i < r.length(); i++) { JSONObject o = r.getJSONObject(i); String id = o.getString("id"); button((id.equals(me) ? "\u2713 " : "") + o.getString("name"), () -> { cfg.edit().putString("rider", id).apply(); sync(); }); }
+                for (int i = 0; i < r.length(); i++) { JSONObject o = r.getJSONObject(i); String id = o.getString("id"); button((id.equals(me) ? "\u2713 " : "") + o.getString("name"), () -> choose(me, id, o.optString("name"))); }
             } catch (JSONException e) { text("The list of riders is unreadable.", 18); }
         }
         text("What this app does with your data: it reads your newest weight and sends it to your own computer at home, where your bike picks it up. It writes your rides from the bike to Health Connect. Nothing goes to the internet.", 14);
+    }
+
+    /** Another rider means other rides in Health Connect, so a slip of the finger should not be enough. */
+    private void choose(String me, String id, String name) {
+        Runnable go = () -> { PhoneSync.cfg(this).edit().putString("rider", id).apply(); sync(); };
+        if (me.isEmpty() || me.equals(id)) { go.run(); return; }
+        new AlertDialog.Builder(this).setTitle("Switch to " + name + "?")
+            .setMessage("This phone's weight will go to " + name + " on the bike. The rides this app added to Health Connect are taken out, and " + name + "'s are added instead.")
+            .setPositiveButton("Switch", (d, w) -> go.run()).setNegativeButton("Cancel", null).show();
     }
 
     private void text(String s, int size) { TextView v = new TextView(this); v.setText(s); v.setTextSize(size); v.setPadding(0, 24, 0, 24); page.addView(v); }

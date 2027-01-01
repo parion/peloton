@@ -102,11 +102,12 @@ final class PhoneSync {
         for (int i = 0; i < a.length(); i++) {
             String id = a.getJSONArray(i).getString(0), version = a.getJSONArray(i).getString(1) + me.getString("sex");   // the calories depend on the formula chosen on the bike
             if (new JSONObject(rides.getString(id, "{}")).optString("u").equals(version)) continue;
-            JSONObject doc = new JSONObject(companion.call("GET", "/v1/phone/ride/" + id, "")); int t = doc.getJSONArray("w").length();
-            if (t > 0 && !doc.optBoolean("sim")) { remove(id); List<Record> r = records(doc, me); this.<InsertRecordsResponse>wait(x -> health.insertRecords(r, Runnable::run, x)); added++; }
+            JSONObject doc = new JSONObject(companion.call("GET", "/v1/phone/ride/" + id, "")); int t = doc.optBoolean("sim") ? 0 : doc.getJSONArray("w").length();   // 0: nothing to add
+            if (t > 0) { remove(id); List<Record> r = records(doc, me); this.<InsertRecordsResponse>wait(x -> health.insertRecords(r, Runnable::run, x)); added++; }
             rides.edit().putString(id, new JSONObject().put("u", version).put("t", t).put("by", rider).toString()).commit();
         }
-        return added == 0 ? "All rides are in Health Connect." : added + (added == 1 ? " ride" : " rides") + " added to Health Connect.";
+        int n = 0; for (String id : rides.getAll().keySet()) if (new JSONObject(rides.getString(id, "{}")).optInt("t") > 0) n++;
+        return n == 0 ? "No rides from the bike yet." : n + (n == 1 ? " ride" : " rides") + " in Health Connect" + (added > 0 ? ", " + added + " of them new or updated." : ".");
     }
 
     /** Takes a ride out of Health Connect again. An app can only delete what it wrote itself, so other apps' data in that time is safe. */
