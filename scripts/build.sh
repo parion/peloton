@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Checks, tests and builds everything into build/redrock.apk and build/phone.apk. Run in the container, or from the host: scripts/dev.sh scripts/build.sh
+# --no-tests only builds: for when CI (.github/workflows/test.yml) has passed on the same commit.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [ web/node_modules/.package-lock.json -nt web/package-lock.json ] || (cd web && npm ci --ignore-scripts)
+if [ "${1:-}" = --no-tests ]; then npm --prefix web run -s bundle; exec java Build.java; fi
 .devcontainer/test-libs.sh
 pids=(); logs=$(mktemp -d); trap 'rm -rf "$logs"' EXIT
 step() { local n=$1; shift; ("$@") >"$logs/$n" 2>&1 & pids+=("$!:$n"); }

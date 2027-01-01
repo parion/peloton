@@ -30,7 +30,7 @@ const shown = (p: Page, text: string) => p.waitForFunction(t => document.body.in
 
 const SCREENS: Record<string, string[]> = {
   workouts: ['[data-tab=workouts]'], watch: ['[data-tab=watch]'], rides: ['[data-do=hist]'], summary: ['[data-do=hist]', '.ride'], progress: ['[data-do=hist]', '#hist [data-do=week]'],
-  streak: ['[data-os=streak]'], music: ['#nav [data-os=music], #mini [data-os=music]'], videos: ['[data-os=video]'], gauges: ['[data-mod=gauges]'], pack: ['[data-mod=pack]'], riders: ['[data-do=riders]'], settings: ['[data-do=you]'],
+  streak: ['[data-os=streak]'], music: ['#nav [data-os=music], #mini [data-os=music]'], videos: ['[data-os=video]'], gauges: ['[data-mod=gauges]'], pack: ['[data-mod=pack]'], riders: ['[data-do=riders]'], account: ['[data-do=account]'], fitness: ['[data-do=fitness]'], 'bike settings': ['[data-do=bikeSettings]'],
 };
 // Four at a time: pages start slowly without the browser's fast JavaScript.
 describe('screens', { concurrency: 4 }, () => {

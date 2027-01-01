@@ -1,0 +1,71 @@
+# Everything scripts/build.sh tests, on GitHub's machines. It never has signing.ks: the APKs built here only show that
+# the apps compile, are signed with a throwaway key and are not kept.
+name: Tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
+      - &packages
+        run: npm --prefix web ci --ignore-scripts
+      - run: npm --prefix web run check
+      - run: npm --prefix web test
+      - run: python3 companion/test_server.py
+
+  screens:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *node
+      - *packages
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: ~/.cache/ms-playwright, key: "chromium-${{ hashFiles('web/package-lock.json') }}" }
+      - run: cd web && npx playwright-core install --with-deps --only-shell chromium
+      - run: npm --prefix web run bundle
+      - run: npm --prefix web run screens
+
+  bike:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *node
+      - &java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: microsoft, java-version: 17 }
+      - &sdk
+        name: Android SDK
+        run: |
+          [ -d "$ANDROID_HOME/platforms/android-34" ] && [ -d "$ANDROID_HOME/build-tools/34.0.0" ] && exit 0
+          yes 2>/dev/null | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+      - run: java Build.java test
+      - run: scripts/build.sh --no-tests
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *java
+      - *sdk
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: ~/.cache/switchback/test-libs, key: "test-libs-${{ hashFiles('.devcontainer/test-libs.*') }}" }
+      - run: .devcontainer/test-libs.sh
+      - run: java Build.java android

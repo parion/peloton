@@ -7,6 +7,7 @@ Switchback: an Android home screen and ride-session system for the Peloton Bike+
 | Task | Command | Where |
 |---|---|---|
 | Everything: types, tests, bundle, APK | `scripts/build.sh` | container |
+| Bundle and APK only, after CI has passed | `scripts/build.sh --no-tests` | container |
 | Types / web tests / bundle | `npm --prefix web run check` / `test` / `bundle` | container |
 | Resistance limiter and USB protocol tests | `java Build.java test` (wipes `build/`) | container |
 | Database, crash recovery, service and USB link tests on pretend Android | `java Build.java android [StoreTest]`, after `.devcontainer/test-libs.sh` | container |
@@ -18,7 +19,7 @@ Switchback: an Android home screen and ride-session system for the Peloton Bike+
 | Install on the bike | `scripts/deploy.sh` | host |
 | Record the bike's USB traffic | `scripts/record-bike.sh [seconds] [name]` | host |
 
-There is no Gradle: `Build.java` calls aapt2, javac, d8 and apksigner itself. `scripts/build.sh` takes about two minutes (x86-64 container).
+There is no Gradle: `Build.java` calls aapt2, javac, d8 and apksigner itself. `scripts/build.sh` takes about two minutes (x86-64 container). It is heavy, so while working run only the test for what you change. `.github/workflows/test.yml` runs everything on GitHub for every push. Its APKs are signed with a throwaway key and are not kept: APKs for the bike are only built here.
 
 ## Map
 
