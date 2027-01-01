@@ -61,7 +61,7 @@
     brightness: () => +get('brightness') || 80, setBrightness: v => put('brightness', v), brightnessAccess: () => note('open brightness access'),
     settings: () => note('open tablet settings'), open: p => { note('open', p); return true; }, stream: () => false,
     photo: () => '', photoStart: () => '', photoStop() { }, photoRemove() { },
-    apps: () => JSON.stringify([tile('org.schabi.newpipe', 'NewPipe'), tile('com.nuvio.app', 'Nuvio'), tile('com.android.settings', 'Settings')]),
+    apps: () => JSON.stringify([tile('org.schabi.newpipe', 'NewPipe'), tile('com.nuvio.app', 'Nuvio'), tile('com.amazon.kindle', 'Amazon Kindle'), tile('com.android.settings', 'Settings')]),
   };
   /** Twelve made-up rides for the current rider, spread over two months. */
   function seed() {
