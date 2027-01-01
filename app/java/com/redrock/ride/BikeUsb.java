@@ -114,23 +114,30 @@ final class BikeUsb {
             byte[] acc = new byte[2048]; int[] len = {0};
             limiter.cancel();                                         // never replay a request from before the link dropped
             drain(c, in, acc, len);
-            c.bulkTransfer(out, packet(0x0026), 4, TIMEOUT);          // identify: open a session
+            send(c, out, packet(0x0026));                             // identify: open a session
             byte[] id = frame(c, in, acc, len, H_IDENTIFY);
-            Log.i("RedRock", "identified bike, fw " + (id[24] & 255) + "." + (id[26] & 255));
+            Log.i("RedRock", "identified bike, fw " + (be(id, 24) >>> 16) + "." + (be(id, 24) & 0xffff));
+            boolean first = true;
             error = ""; motor = true;
             while (running && um.hasPermission(dev)) {
-                c.bulkTransfer(out, packet(0x5259), 4, TIMEOUT);     // poll for a status frame
+                send(c, out, packet(0x5259));                        // poll for a status frame
                 byte[] f = frame(c, in, acc, len, H_STATUS);
                 if (be(f, 252) != TRAILER) continue;
                 int r = be(f, 32), res = be(f, 36), tgt = be(f, 40), praw = be(f, 68);
                 if (r < 0 || r > 250 || res < 0 || res > 100 || praw < 0 || praw > 250000) continue;
                 watts = praw / 100f; rpm = r; resistance = res; knob = tgt; at = SystemClock.elapsedRealtime();
                 listener.onReading(watts, rpm, resistance);
+                if (first) { first = false; Log.i("RedRock", "first reading: " + watts + " W, " + rpm + " rpm, resistance " + resistance); }
                 int pr = limiter.next(at, resistance);                                   // drive the resistance motor: F5 64 59 F6 <level>
                 if (pr >= 0) { try { c.bulkTransfer(out, new byte[]{(byte) 0xf5, 0x64, 0x59, (byte) 0xf6, (byte) pr}, 5, TIMEOUT); } catch (Exception ignored) { } }
                 SystemClock.sleep(90);
             }
         } finally { c.close(); }
+    }
+
+    private static void send(UsbDeviceConnection c, UsbEndpoint out, byte[] b) throws Exception {
+        int n = c.bulkTransfer(out, b, b.length, TIMEOUT);
+        if (n != b.length) throw new Exception("write failed, sent " + n + " of " + b.length);
     }
 
     private void drain(UsbDeviceConnection c, UsbEndpoint in, byte[] acc, int[] len) {
@@ -148,6 +155,9 @@ final class BikeUsb {
                 if (be(acc, i) == header) {
                     byte[] f = Arrays.copyOfRange(acc, i, i + SIZE);
                     int keep = len[0] - (i + SIZE); System.arraycopy(acc, i + SIZE, acc, 0, keep); len[0] = keep;
+                    // A reply is exactly four full packets, so the controller ends it with an empty one. Until that is
+                    // collected it is still busy sending, and its answer to the next request is lost (seen on firmware 4.5).
+                    if (keep == 0) { int n = c.bulkTransfer(in, part, part.length, 20); if (n > 0) { System.arraycopy(part, 0, acc, 0, n); len[0] = n; } }
                     return f;
                 }
             }
