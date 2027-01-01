@@ -1,16 +1,29 @@
 import { bike, el, esc, json, legacy } from '../kernel/legacy.ts';
 import { icon } from './icons.ts';
 import { Lists, type Item } from './lists.ts';
-import { blank, cover, nowCard, player, sorry } from './music.ts';
+import { blank, cover, nowCard, openPlaying, player, sorry } from './music.ts';
 import { clips, favourites, type Clip } from './tube.ts';
+import * as nuvio from './nuvio.ts';
+import { NUVIO } from './nuvio.ts';
 
-/** The video screen. NewPipe finds and plays the videos; Video.java is the link. The card on the left is the music screen's. */
+/** The video screen. A menu picks the app: NewPipe's videos, or titles to open in Nuvio (nuvio.ts). NewPipe finds and plays its videos; Video.java is the link. The card on the left is the music screen's. */
 type Tab = 'you' | 'library' | 'search';
 const TABS: [Tab, string][] = [['you', 'For you'], ['library', 'Library'], ['search', 'Search']];
 const HISTORY = 'history', LISTS = 'playlists';
 /** Shelves for everyone: the heading and the words NewPipe looks for. */
 const TOPICS: [string, string][] = [['Ride somewhere else', 'virtual cycling scenic ride 4k'], ['Follow a workout', 'indoor cycling workout'], ['On the trail', 'mountain bike pov trail'], ['Race day', 'road cycling race highlights']];
 const STARTERS = ['Virtual ride Alps', 'Indoor cycling 30 minutes', 'Downhill MTB POV', 'Tour de France highlights', 'Travel documentary', 'Stand-up comedy'];
+
+/** The apps in the menu. NewPipe is how we watch YouTube. */
+const APPS: [string, string][] = [['org.schabi.newpipe', 'YouTube'], [NUVIO, 'Nuvio']];
+let picking = false, nTab: nuvio.Tab = 'you', nWords = '';
+const app = () => bike.pref('video_app') === NUVIO && legacy.hasApp(NUVIO) ? NUVIO : APPS[0]![0];
+function menu(): void {
+  const at = app(), m = box('.pick'), l = APPS.filter(([p]) => p !== NUVIO || legacy.hasApp(p));
+  const html = `<button class="press sel" data-vid="pick" aria-haspopup="menu" aria-expanded="${picking}">${esc(l.find(a => a[0] === at)![1])}${icon('down')}</button>`
+    + (picking ? `<div role="menu">${l.map(([p, name]) => `<button class="press" role="menuitemradio" aria-checked="${p === at}" data-vapp="${p}">${esc(name)}</button>`).join('')}</div>` : '');
+  if (m.dataset.h !== html) { m.dataset.h = html; m.innerHTML = html; }
+}
 
 let tab: Tab = 'you', path: { id: string; title: string }[] = [], words = '', left = false, title: string | undefined;
 let shown: Clip[][] = [];   // the lists on screen, so that a tap knows what comes after
@@ -51,22 +64,35 @@ function results(): string {
 }
 function library(): void {
   const b = box('.mbody'), at = path[path.length - 1], p = player();
+  menu();
+  const other = app() === NUVIO;
+  el<HTMLInputElement>('#vWords').placeholder = other ? 'Movie or show' : 'Video, channel or topic';
+  if (other) {
+    box('.mtabs').innerHTML = TABS.filter(([k]) => k !== 'library').map(([k, t]) => `<button role="tab" aria-selected="${k === nTab}" data-vtab="${k}">${t}</button>`).join('');
+    box('.mfind').classList.toggle('on', nTab === 'search');
+    draw(b, nuvio.page(nTab, nWords));
+    return;
+  }
   const stuck = !p.tube ? '<h2>NewPipe is not installed</h2><p class="note">It is the app that plays YouTube videos here.</p>'
     : !p.allowed ? '<h2>Let Switchback see the player</h2><p class="note">Android asks for notification access before one app may control another. Switchback only uses it for music and videos and reads no notifications.</p><button class="btn main mbtn" data-mus="access">Open the setting</button>' : '';
   box('.mtabs').innerHTML = at ? `<button class="press mback" data-vid="up" aria-label="Back">${icon('back')}</button>` : TABS.map(([k, t]) => `<button role="tab" aria-selected="${k === tab}" data-vtab="${k}">${t}</button>`).join('');
   box('.mfind').classList.toggle('on', !stuck && !at && tab === 'search');
-  shown = []; const html = stuck || (at ? folder(at) : tab === 'you' ? forYou() : tab === 'library' ? yours() : results());
+  shown = []; draw(b, stuck || (at ? folder(at) : tab === 'you' ? forYou() : tab === 'library' ? yours() : results()));
+}
+/** Only when it changed, and keeping your place. */
+function draw(b: HTMLElement, html: string): void {
   if (b.dataset.h === html) return;
   const y = b.scrollTop, x = [...b.querySelectorAll('.shelf')].map(s => [s.previousElementSibling?.textContent, s.scrollLeft] as const); b.dataset.h = html; b.innerHTML = html; b.scrollTop = y;
   b.querySelectorAll('.shelf').forEach(s => { s.scrollLeft = x.find(k => k[0] === s.previousElementSibling?.textContent)?.[1] ?? 0; });
 }
 const go = (f: () => void) => { f(); box('.mbody').scrollTop = 0; library(); };
+nuvio.onChange(() => { if (isOpen()) library(); });
 
 const topic = (id: string) => id.startsWith('find:');
 const refresh = (age: number) => { lists.stale(age, id => !topic(id)); lists.stale(6 * 3600e3, topic); };
-export function open(): void { bike.musicDo('look', ''); refresh(60e3); legacy.show('video'); title = player().song?.title; nowCard(); library(); }
+export function open(): void { picking = false; bike.musicDo('look', ''); refresh(60e3); nuvio.refresh(); legacy.show('video'); title = player().song?.title; nowCard(); library(); }
 /** The Android back button. True when there was a folder to leave. */
-export function back(): boolean { if (!path.length) return false; go(() => path.pop()); return true; }
+export function back(): boolean { if (picking) { picking = false; menu(); return true; } if (!path.length) return false; go(() => path.pop()); return true; }
 /** Something else plays, or it paused. */
 export function changed(): void { if (!isOpen()) return; if (title !== player().song?.title) { title = player().song?.title; lists.forget(HISTORY); } library(); }
 // Back from NewPipe: there is something new in the history, and maybe a new playlist
@@ -74,20 +100,25 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { lef
 
 function find(w: string): void {
   w = w.trim(); if (!w) return; const f = el<HTMLInputElement>('#vWords'); f.value = w; f.blur();
-  bike.setPref('video_finds', JSON.stringify([w, ...(json<string[]>(bike.pref('video_finds')) ?? []).filter(x => x !== w)].slice(0, 6)));
-  go(() => { words = w; });
+  if (app() !== NUVIO) bike.setPref('video_finds', JSON.stringify([w, ...(json<string[]>(bike.pref('video_finds')) ?? []).filter(x => x !== w)].slice(0, 6)));
+  go(() => { if (app() === NUVIO) nWords = w; else words = w; });
 }
 document.addEventListener('click', e => {
-  const t = (e.target as Element).closest<HTMLElement>('[data-vid],[data-vtab],[data-vlist],[data-clip],#video [data-find],#video [data-again]'); if (!t) return; const d = t.dataset;
-  if (d.vtab) go(() => { tab = d.vtab as Tab; });
+  // A tap anywhere else closes the menu
+  if (picking && !(e.target as Element).closest('#video .pick')) { picking = false; menu(); }
+  const t = (e.target as Element).closest<HTMLElement>('[data-vid],[data-vapp],[data-vtab],[data-vlist],[data-clip],[data-title],#video [data-find],#video [data-again]'); if (!t) return; const d = t.dataset;
+  if (d.vapp) go(() => { bike.setPref('video_app', d.vapp!); picking = false; path = []; });
+  else if (d.vid === 'pick') { picking = !picking; menu(); }
+  else if (d.vtab) go(() => { if (app() === NUVIO) nTab = d.vtab as nuvio.Tab; else tab = d.vtab as Tab; });
+  else if (d.title) nuvio.play(d.title);
   else if (d.find) find(d.find);
-  else if (d.again) go(() => { if (d.again === 'topics') for (const [, w] of TOPICS) lists.drop('find:' + w); else lists.drop(d.again!); });
+  else if (d.again) go(() => { if (app() === NUVIO) nuvio.drop(d.again!); else if (d.again === 'topics') for (const [, w] of TOPICS) lists.drop('find:' + w); else lists.drop(d.again!); });
   else if (d.vlist) go(() => path.push({ id: d.vlist!, title: d.vlist === HISTORY ? 'History' : lists.find(d.vlist!)?.title ?? '' }));
   else if (d.clip) {
     const [n, i] = d.clip.split(':').map(Number) as [number, number], l = shown[n], c = l?.[i]; if (!c) return;
     if (c.kind !== 'STREAM') bike.videoPage(c.kind, c.url, c.title);
     // Only a playlist goes on to the next video by itself
     else { const many = path.length && path[path.length - 1]!.id !== HISTORY; bike.videoPlay(JSON.stringify((many ? l! : [c]).map(x => ({ url: x.url, title: x.title }))), many ? i : 0); }
-  } else if (d.vid === 'up') back(); else bike.videoBack();
+  } else if (d.vid === 'up') back(); else openPlaying();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target as Element).id === 'vWords') find((e.target as HTMLInputElement).value); });

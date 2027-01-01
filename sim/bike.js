@@ -43,7 +43,7 @@
   let at = Q.get('music') ? -1 : 0, from = Date.now() - 74e3, held = 0, vol = .4; const faves = new Set();
   const say = () => window.PelotonOS?.music(JSON.parse(music.music())), pos = () => held || Date.now() - from, jump = i => { at = (i + SONGS.length) % SONGS.length; from = Date.now(); held = 0; };
   const music = {
-    music: () => { const s = tv || SONGS[at]; return JSON.stringify({ installed: Q.get('music') !== 'none', tube: Q.get('video') !== 'none', allowed: true, vol, ...(s && { song: { title: s.title, artist: s.sub, own: !tv, video: !!tv, playing: !held, wait: false, dur: 198000, at: pos(), when: Date.now(), art: s.art, tint: ['#5f5125', '#24425f', '#5b2b4f'][at % 3], can: { next: true, prev: true, seek: true, TOGGLE_LIKE: faves.has(at) ? 'Remove from favorites' : 'Add to favorites' } } }) }); },
+    music: () => { const s = tv || SONGS[at]; return JSON.stringify({ installed: Q.get('music') !== 'none', tube: Q.get('video') !== 'none', allowed: true, vol, ...(s && { song: { title: s.title, artist: s.sub, own: !tv, video: !!tv, app: tv ? 'org.schabi.newpipe' : 'com.metrolist.music', watch: !!tv, playing: !held, wait: false, dur: 198000, at: pos(), when: Date.now(), art: s.art, tint: ['#5f5125', '#24425f', '#5b2b4f'][at % 3], can: { next: true, prev: true, seek: true, TOGGLE_LIKE: faves.has(at) ? 'Remove from favorites' : 'Add to favorites' } } }) }); },
     musicDo: (what, arg) => { ({ play: () => { if (at < 0) at = 0; from = Date.now() - held; held = 0; }, pause: () => { held = pos(); }, next: () => jump(at + 1), prev: () => jump(at - 1), seek: () => { from = Date.now() - arg; if (held) held = +arg; }, id: () => jump(Math.max(0, SONGS.findIndex(s => s.id === arg))), list: () => jump(Math.max(0, SONGS.findIndex(s => s.id === JSON.parse(arg)[0]))), volume: () => { vol = Math.max(0, Math.min(1, vol + arg / 15)); }, TOGGLE_LIKE: () => { faves.has(at) ? faves.delete(at) : faves.add(at); } })[what]?.(); setTimeout(say, 80); },
     musicBrowse: id => setTimeout(() => PelotonOS.musicItems(id, id === 'auto:home' ? [...LISTS, ...MIXES] : id === 'auto:youtube-playlists' ? OWN : id === 'auto:history' ? SONGS.slice(0, 8) : id[0] === 'l' || id.startsWith('auto:playlist:') ? [{ id: id + '/__shuffle__', title: 'Shuffle', sub: '', art: '', song: true }, ...SONGS] : []), 300),
     videoBrowse: id => setTimeout(() => PelotonOS.videoItems(id, id === 'history' ? Q.get('video') === 'new' ? [] : seen() : id === 'playlists' ? [{ id: '//org.schabi.newpipe/playlists/local/1', title: 'Hill days', sub: '', art: art(61), song: false }] : seen()), 300),
@@ -72,9 +72,9 @@
     pref: k => get('pref:' + k), setPref: (k, v) => put('pref:' + k, v),
     ...music,
     brightness: () => +get('brightness') || 80, setBrightness: v => put('brightness', v), brightnessAccess: () => note('open brightness access'),
-    settings: () => note('open tablet settings'), open: p => { note('open', p); return true; }, stream: () => false,
+    settings: () => note('open tablet settings'), open: p => { note('open', p); return true; }, nuvio: (t, id) => { note('Nuvio opens', t, id); return true; }, stream: () => false,
     photo: () => '', photoStart: () => '', photoStop() { }, photoRemove() { },
-    apps: () => JSON.stringify([tile('org.schabi.newpipe', 'NewPipe'), tile('com.android.settings', 'Settings')]),
+    apps: () => JSON.stringify([tile('org.schabi.newpipe', 'NewPipe'), tile('com.nuvio.app', 'Nuvio'), tile('com.amazon.kindle', 'Amazon Kindle'), tile('com.android.settings', 'Settings')]),
   };
   /** Twelve made-up rides for the current rider, spread over two months. */
   function seed() {

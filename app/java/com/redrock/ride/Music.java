@@ -72,6 +72,12 @@ final class Music {
     boolean allowed() { return ctx.getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(access); }
     private boolean installed(String pkg) { try { ctx.getPackageManager().getPackageInfo(pkg, 0); return true; } catch (PackageManager.NameNotFoundException e) { return false; } }
 
+    /** Whether this player shows pictures: our two video apps, and any app that calls itself one. */
+    private boolean watching(String pkg) {
+        if (pkg.equals(Video.PKG) || pkg.equals("com.nuvio.app")) return true;
+        try { return ctx.getPackageManager().getApplicationInfo(pkg, 0).category == android.content.pm.ApplicationInfo.CATEGORY_VIDEO; } catch (PackageManager.NameNotFoundException e) { return false; }
+    }
+
     /* ---- what is playing ---- */
     private final MediaSessionManager.OnActiveSessionsChangedListener changed = l -> choose(l);
     private final MediaController.Callback cb = new MediaController.Callback() {
@@ -139,7 +145,7 @@ final class Music {
                 boolean on = playing(c); long at = s == null ? 0 : s.getPosition();
                 if (on && s.getState() == PlaybackState.STATE_PLAYING && s.getLastPositionUpdateTime() > 0) at += (long) ((android.os.SystemClock.elapsedRealtime() - s.getLastPositionUpdateTime()) * s.getPlaybackSpeed());
                 o.put("song", new JSONObject().put("title", title).put("artist", str(m, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE))
-                    .put("own", c.getPackageName().equals(PKG)).put("video", c.getPackageName().equals(Video.PKG)).put("playing", on).put("wait", s != null && s.getState() == PlaybackState.STATE_BUFFERING)
+                    .put("own", c.getPackageName().equals(PKG)).put("video", c.getPackageName().equals(Video.PKG)).put("app", c.getPackageName()).put("watch", watching(c.getPackageName())).put("playing", on).put("wait", s != null && s.getState() == PlaybackState.STATE_BUFFERING)
                     .put("dur", Math.max(0, m.getLong(MediaMetadata.METADATA_KEY_DURATION))).put("at", Math.max(0, at)).put("when", System.currentTimeMillis())
                     .put("art", coverKey.isEmpty() ? "" : "https://art.local/now?" + Integer.toHexString(coverKey.hashCode())).put("tint", String.format("#%06x", tint & 0xFFFFFF))
                     .put("can", actions(s)));

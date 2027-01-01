@@ -168,6 +168,11 @@ public class MainActivity extends Activity {
             Intent i = getPackageManager().getLaunchIntentForPackage(pkg); if (i == null) return false;
             try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; } catch (Exception e) { Log.w("RedRock", e); return false; }
         }
+        /** A film or show on its own page in Nuvio. id is IMDb's. False = Nuvio did not open. */
+        @JavascriptInterface public boolean nuvio(String type, String id) {
+            android.net.Uri u = new android.net.Uri.Builder().scheme("nuvio").authority("meta").appendQueryParameter("type", type).appendQueryParameter("id", id).build();
+            try { startActivity(new Intent(Intent.ACTION_VIEW, u).setPackage("com.nuvio.app").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; } catch (Exception e) { Log.w("RedRock", "nuvio", e); return false; }
+        }
         /** ROUVY tile: opens the Moonlight stream of the computer named in setup.js, or just Moonlight when none is set. False = Moonlight is not installed. */
         @JavascriptInterface public boolean stream(String name, String uuid) {
             if (uuid.isEmpty()) {                          // set over the cable with --es pc_name and --es pc_uuid

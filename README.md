@@ -41,6 +41,10 @@ Metrolist does not update itself in this edition: install a newer one the same w
 
 YouTube videos come from [NewPipe](https://newpipe.net). Switchback draws the screens (history, playlists, search, ideas for a ride), and NewPipe plays the video full screen with the ride's numbers floating on top. It needs the same notification access as music. In NewPipe, set Settings > Appearance > Tablet mode to Off, so that videos open full screen by themselves, and run `adb shell settings put system user_rotation 1`, or its Back button turns the picture sideways. Tested with 0.29.4.
 
+## Books
+
+With the Kindle app installed, it has a tile on the Watch tab and, during a ride, under All apps. Reading happens inside Kindle, with the ride's numbers floating on top; drag the bar away if it covers the text. The screen stays on during a ride. Install the APK with `adb install` (`adb install-multiple` if it comes in parts), then open it and sign in. The Bike+ has Android 10, and the newest Kindle needs 11, so pick an arm64 version marked Android 10+, such as 8.153. Signing in and reading work with 8.153 on the Bike+, without Google's services.
+
 ## Health Connect
 
 A small app on an Android phone (14 or newer) sends your newest weight from Health Connect to the bike, and puts your rides into Health Connect with power, cadence, heart rate, distance and calories. Everything passes through the companion, so that has to be running. To set it up:
