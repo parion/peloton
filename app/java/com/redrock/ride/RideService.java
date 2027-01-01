@@ -40,6 +40,7 @@ public class RideService extends Service {
     private long next;
     private volatile String defaults = "{}";
     volatile boolean hrOn = true;   // heart-rate switch: on = read the strap, off = broadcast the trainer to ROUVY
+    volatile boolean trainerOn = false;   // Wi-Fi trainer for ROUVY, Zwift and the like
     volatile boolean bt = false;    // Bluetooth trainer broadcast, a backup for Wi-Fi; only runs while heart rate is off
     private final Runnable applyHr = () -> { if (hrOn || !bt) cast.stop(); hr.stop(); if (hrOn) hr.start(); else if (bt) cast.start(); };
     private final android.content.BroadcastReceiver wake = new android.content.BroadcastReceiver() {
@@ -78,7 +79,8 @@ public class RideService extends Service {
         SharedPreferences feel = getSharedPreferences("cfg", MODE_PRIVATE);   // hill feel, kept across restarts
         trainer.setFlat(feel.getInt("flat", -1)); trainer.setIdle(feel.getInt("idle", -1)); trainer.setGradeGain(feel.getFloat("ggain", -1));
         trainer.start();
-        wifi = new WifiTrainer(this, trainer); wifi.start();   // always on: ROUVY finds the bike over the home network
+        wifi = new WifiTrainer(this, trainer);   // off until switched on: anyone on the network can connect to it and move the resistance
+        trainerOn = feel.getBoolean("trainer_on", false); if (trainerOn) wifi.start();
         cast = new PowerBroadcast(this, trainer);
         bt = getSharedPreferences("cfg", MODE_PRIVATE).getBoolean("bt", false);
         applyHr.run();
@@ -94,7 +96,7 @@ public class RideService extends Service {
             getSharedPreferences("hud", MODE_PRIVATE).edit().putFloat("scale", hudScale).apply();
             if (hud != null) { showHud(false); showHud(true); }
         }
-        if (i != null && i.hasExtra("set_res") && link != null) link.setResistance(i.getIntExtra("set_res", -1));          // manual resistance 0-100
+        if (i != null && i.hasExtra("set_res") && link != null) link.setResistance(i.getIntExtra("set_res", -1));          // manual resistance, limited by ResLimiter
         if (i != null && i.hasExtra("res_flat") && trainer != null) trainer.setCal(i.getIntExtra("res_flat", 34), i.getIntExtra("res_span", 3));  // fallback flat/span map (sim off)
         if (i != null && trainer != null) {                                                      // live feel-model tuning
             if (i.hasExtra("sim")) trainer.setSim(i.getIntExtra("sim", 1) != 0);                 // feel model on / off (off = flat+span)
@@ -114,6 +116,7 @@ public class RideService extends Service {
             getSharedPreferences("cfg", MODE_PRIVATE).edit().putString("pc_name", n == null ? "" : n).putString("pc_uuid", i.getStringExtra("pc_uuid")).apply();
             Log.i("RedRock", "computer set: " + n);
         }
+        if (i != null && i.hasExtra("trainer_on")) setTrainer(i.getIntExtra("trainer_on", 0) != 0);
         if (i != null && i.hasExtra("hr_on")) setHr(i.getIntExtra("hr_on", 1) != 0);
         if (i != null && i.hasExtra("selftest")) trainer.selfTest(i.getIntExtra("selftest", 10));   // send sample numbers to ROUVY for a few seconds
         if (i != null && i.hasExtra("quiet")) wifi.quiet(i.getIntExtra("quiet", 10));             // pause the numbers for a few seconds (connection test)
@@ -123,6 +126,13 @@ public class RideService extends Service {
     }
     @Override public IBinder onBind(Intent i) { return null; }
     @Override public void onDestroy() { live = null; Ride r = ride; if (r != null) save(r, true); main.removeCallbacksAndMessages(null); unregisterReceiver(wake); link.stop(); hr.stop(); cast.stop(); wifi.stop(); trainer.stop(); showHud(false); super.onDestroy(); }
+
+    /** Wi-Fi trainer switch, kept across restarts. */
+    synchronized void setTrainer(boolean on) {
+        trainerOn = on;
+        getSharedPreferences("cfg", MODE_PRIVATE).edit().putBoolean("trainer_on", on).apply();
+        if (on) wifi.start(); else wifi.stop();
+    }
 
     /** Heart-rate switch. The radio follows once taps settle, so quick on/off taps cannot overlap. */
     void setHr(boolean on) {
@@ -192,7 +202,7 @@ public class RideService extends Service {
             boolean ok = link.live(); Ride r = ride;
             JSONObject o = new JSONObject().put("live", ok).put("error", link.error)
                 .put("w", ok ? Math.round(link.watts) : 0).put("c", ok ? link.rpm : 0).put("r", ok ? link.resistance : 0)
-                .put("mph", ok ? mph(link.watts) : 0).put("app", trainer.wifi || trainer.ble).put("hrOn", hrOn).put("hr", hrOn && hr != null && hr.live() ? hr.bpm : 0);
+                .put("mph", ok ? mph(link.watts) : 0).put("app", trainer.wifi || trainer.ble).put("trainerOn", trainerOn).put("hrOn", hrOn).put("hr", hrOn && hr != null && hr.live() ? hr.bpm : 0);
             if (r != null) {
                 JSONObject s = r.summary(); JSONObject st = r.step();
                 s.put("paused", r.paused).put("still", r.still).put("planned", r.planned()).put("last", r.n > 0 ? r.w[r.n - 1] : 0);

@@ -1,0 +1,5 @@
+build/
+signing.ks
+bike-before.txt
+*.apk
+backups/

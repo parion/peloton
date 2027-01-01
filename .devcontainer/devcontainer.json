@@ -1,0 +1,11 @@
+{
+  "name": "peloton-os",
+  "build": { "dockerfile": "Dockerfile" },
+  "remoteUser": "vscode",
+  // SELinux hosts (Fedora, Bazzite): let the container read the mounted project folder.
+  // No USB devices, no host network and no privileged mode: the container cannot reach the bike.
+  "runArgs": ["--security-opt=label=disable", "--cap-drop=NET_RAW"],
+  "forwardPorts": [8000],
+  "portsAttributes": { "8000": { "label": "Bike simulator" } },
+  "customizations": { "vscode": { "extensions": ["redhat.java"] } }
+}

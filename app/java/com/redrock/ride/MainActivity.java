@@ -81,6 +81,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void defaults(String json) { RideService s = RideService.live; if (s != null) s.setDefaults(json); }
         @JavascriptInterface public boolean begin(String json) { try { RideService.live.begin(json); return true; } catch (Exception e) { Log.e("RedRock", "begin", e); return false; } }
         @JavascriptInterface public void hr(boolean on) { RideService s = RideService.live; if (s != null) s.setHr(on); }
+        @JavascriptInterface public void trainer(boolean on) { RideService s = RideService.live; if (s != null) s.setTrainer(on); }
         @JavascriptInterface public void toggle() { RideService s = RideService.live; if (s != null) s.toggle(); }
         @JavascriptInterface public String end() { RideService s = RideService.live; return String.valueOf(s == null ? 0 : s.end()); }
         @JavascriptInterface public String trace() { try { return RideService.live.ride.full().toString(); } catch (Exception e) { return "null"; } }

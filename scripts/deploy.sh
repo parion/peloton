@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Installs build/redrock.apk on the bike. Run on the computer the bike is plugged into, not in the container.
+# Installing ends a ride in progress, so don't run it while someone is riding.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+serial=$(adb devices -l | awk '/model:PLTN_TTR01/ && $2=="device" {print $1}')
+[ "$(wc -w <<<"$serial")" = 1 ] || { echo "Expected exactly one connected Bike+. Check the cable and USB debugging."; exit 1; }
+adb -s "$serial" install -r build/redrock.apk
+adb -s "$serial" shell am start -n com.redrock.ride/.MainActivity

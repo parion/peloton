@@ -41,10 +41,10 @@ final class BikeUsb {
     volatile int rpm, resistance, knob;
     volatile long at;
     volatile String error = "Looking for the bike";
-    volatile int pendingRes = -1;          // one-shot resistance level to write to the motor, or -1
+    private final ResLimiter limiter = new ResLimiter();   // caps and ramps everything sent to the motor
 
-    /** Queue a set-resistance command (0-100), written on the next poll. Confirmed working on the Bike+. */
-    void setResistance(int level) { pendingRes = Math.max(0, Math.min(100, level)); }
+    /** Ask for a resistance level. ResLimiter caps it and moves there in small steps. */
+    void setResistance(int level) { limiter.request(level); }
 
     private final BroadcastReceiver perm = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { /* retried in loop via hasPermission */ }
@@ -66,7 +66,7 @@ final class BikeUsb {
             UsbDevice dev = find();
             if (dev == null && BikeSerial.present(ctx)) {             // the original Bike: readings only, the knob is manual
                 error = "";
-                try { new BikeSerial(ctx).run(() -> running, (w, c, r) -> { watts = w; rpm = c; resistance = knob = r; at = SystemClock.elapsedRealtime(); pendingRes = -1; listener.onReading(w, c, r); }); }
+                try { new BikeSerial(ctx).run(() -> running, (w, c, r) -> { watts = w; rpm = c; resistance = knob = r; at = SystemClock.elapsedRealtime(); limiter.cancel(); listener.onReading(w, c, r); }); }
                 catch (Exception e) { error = "Bike link dropped, reconnecting"; Log.w("RedRock", "serial " + e.getMessage()); SystemClock.sleep(1000); }
                 continue;
             }
@@ -96,6 +96,7 @@ final class BikeUsb {
             c.controlTransfer(0x21, 0x22, 3, ctrl.getId(), null, 0, TIMEOUT);
 
             byte[] acc = new byte[2048]; int[] len = {0};
+            limiter.cancel();                                         // never replay a request from before the link dropped
             drain(c, in, acc, len);
             c.bulkTransfer(out, packet(0x0026), 4, TIMEOUT);          // identify: open a session
             byte[] id = frame(c, in, acc, len, H_IDENTIFY);
@@ -109,8 +110,8 @@ final class BikeUsb {
                 if (r < 0 || r > 250 || res < 0 || res > 100 || praw < 0 || praw > 250000) continue;
                 watts = praw / 100f; rpm = r; resistance = res; knob = tgt; at = SystemClock.elapsedRealtime();
                 listener.onReading(watts, rpm, resistance);
-                int pr = pendingRes;                                   // drive the resistance motor: F5 64 59 F6 <level>
-                if (pr >= 0) { pendingRes = -1; try { c.bulkTransfer(out, new byte[]{(byte) 0xf5, 0x64, 0x59, (byte) 0xf6, (byte) pr}, 5, TIMEOUT); } catch (Exception ignored) { } }
+                int pr = limiter.next(at, resistance);                                   // drive the resistance motor: F5 64 59 F6 <level>
+                if (pr >= 0) { try { c.bulkTransfer(out, new byte[]{(byte) 0xf5, 0x64, 0x59, (byte) 0xf6, (byte) pr}, 5, TIMEOUT); } catch (Exception ignored) { } }
                 SystemClock.sleep(90);
             }
         } finally { c.close(); }

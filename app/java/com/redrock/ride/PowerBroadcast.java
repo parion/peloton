@@ -40,7 +40,7 @@ final class PowerBroadcast {
     private volatile Thread worker;   // the current broadcast loop; an older one exits when it is replaced
     private volatile boolean running, subscribed, advActive, controlled, ftSub;
     static final byte[] FEATURES = {(byte) 0x82, 0x40, 0, 0, 0x04, 0x20, 0, 0};  // machine: cadence+resistance+power | targets: resistance + sim params
-    static final byte[] RANGE = {0, 0, (byte) 0xE8, 0x03, 0x0A, 0};              // resistance 0.0 .. 100.0, step 1.0 (0.1 units)
+    static final byte[] RANGE = {0, 0, (byte) 0x84, 0x03, 0x0A, 0};              // resistance 0.0 .. 90.0 (ResLimiter.MAX), step 1.0 (0.1 units)
 
     PowerBroadcast(Context c, Trainer t) {
         ctx = c; trainer = t; bm = (BluetoothManager) c.getSystemService(Context.BLUETOOTH_SERVICE);

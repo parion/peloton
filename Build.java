@@ -17,8 +17,10 @@ public class Build {
         String java = Path.of(System.getProperty("java.home"), "bin").toString() + File.separator, exe = WIN ? ".exe" : "";
         if (Files.exists(out)) try (Stream<Path> w = Files.walk(out)) { for (Path p : w.sorted(Comparator.reverseOrder()).toList()) Files.delete(p); }
         Files.createDirectories(out.resolve("classes"));
+        if (a.length > 0 && a[0].equals("test")) { test(java, exe); return; }
+        stageAssets(out.resolve("assets"));
 
-        run(bt.resolve("aapt2" + exe), "link", "-I", jar, "--manifest", "app/AndroidManifest.xml", "-A", "app/assets", "-o", "build/a.apk");
+        run(bt.resolve("aapt2" + exe), "link", "-I", jar, "--manifest", "app/AndroidManifest.xml", "-A", "build/assets", "-o", "build/a.apk");
         List<Object> javac = new ArrayList<>(List.of(java + "javac" + exe, "-nowarn", "-parameters", "-encoding", "UTF-8", "--release", "11", "-classpath", jar, "-d", "build/classes"));
         try (Stream<Path> w = Files.walk(Path.of("app/java"))) { w.filter(p -> p.toString().endsWith(".java")).forEach(javac::add); }
         run(javac.toArray());
@@ -31,6 +33,26 @@ public class Build {
             run(java + "keytool" + exe, "-genkeypair", "-keystore", "signing.ks", "-alias", "x", "-storepass", "android", "-keypass", "android", "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000", "-dname", "CN=Red Rock");
         run(java + "java" + exe, "-jar", bt.resolve("lib/apksigner.jar"), "sign", "--ks", "signing.ks", "--ks-pass", "pass:android", "--out", "build/redrock.apk", "build/c.apk");
         System.out.println("Built build/redrock.apk (" + Files.size(out.resolve("redrock.apk")) / 1024 + " KB)");
+    }
+
+    /** Copies app/assets and adds modules/index.js, the list of module folders. sim/serve.py does the same for the browser. */
+    static void stageAssets(Path to) throws IOException {
+        Path from = Path.of("app/assets"); List<String> ids = new ArrayList<>();
+        try (Stream<Path> w = Files.walk(from)) {
+            for (Path p : w.sorted().toList()) {
+                Path t = to.resolve(from.relativize(p).toString());
+                if (Files.isDirectory(p)) { Files.createDirectories(t); continue; }
+                Files.copy(p, t);
+                if (p.getFileName().toString().equals("module.js")) ids.add("\"" + p.getParent().getFileName() + "\"");
+            }
+        }
+        Files.writeString(to.resolve("modules/index.js"), "window.MODULES=[" + String.join(", ", ids) + "];\n");
+    }
+
+    /** Runs the tests that need no Android device:  java Build.java test */
+    static void test(String java, String exe) throws Exception {
+        run(java + "javac" + exe, "-d", "build/classes", "app/java/com/redrock/ride/ResLimiter.java", "test/ResLimiterTest.java");
+        run(java + "java" + exe, "-cp", "build/classes", "com.redrock.ride.ResLimiterTest");
     }
 
     static void addDex(Path from, Path to, Path dex) throws IOException {

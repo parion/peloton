@@ -1,0 +1,19 @@
+FROM mcr.microsoft.com/devcontainers/java:17-bookworm
+
+ENV ANDROID_HOME=/opt/android-sdk
+ARG CMDLINE_TOOLS=commandlinetools-linux-17093898_latest.zip
+ARG CMDLINE_TOOLS_SHA1=004febf4fc1c08a429c3a8bb9811ce5b48c69652
+
+# Building this image accepts the Android SDK licence: https://developer.android.com/studio/terms
+# platform-tools (adb) is left out on purpose: the container builds, the host deploys.
+SHELL ["/bin/bash", "-c"]
+RUN set -eux; \
+    apt-get update; apt-get install -y --no-install-recommends unzip python3 nodejs; rm -rf /var/lib/apt/lists/*; \
+    curl -fsSL -o /tmp/t.zip "https://dl.google.com/android/repository/${CMDLINE_TOOLS}"; \
+    echo "${CMDLINE_TOOLS_SHA1}  /tmp/t.zip" | sha1sum -c -; \
+    mkdir -p "$ANDROID_HOME/cmdline-tools"; unzip -q /tmp/t.zip -d "$ANDROID_HOME/cmdline-tools"; \
+    mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"; rm /tmp/t.zip; \
+    yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null; \
+    "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" >/dev/null; \
+    chmod -R a+rX "$ANDROID_HOME"; chmod a+x "$ANDROID_HOME"/build-tools/34.0.0/{aapt2,zipalign}; \
+    test -x "$ANDROID_HOME/build-tools/34.0.0/aapt2"
