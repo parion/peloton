@@ -16,6 +16,7 @@ public class Build {
         Path sdk = Path.of(home), bt = sdk.resolve("build-tools/34.0.0"), jar = sdk.resolve("platforms/android-34/android.jar"), out = Path.of("build");
         for (Path p : List.of(bt, jar)) if (!Files.exists(p)) { System.err.println("Missing " + p); System.exit(1); }
         String java = Path.of(System.getProperty("java.home"), "bin").toString() + File.separator, exe = WIN ? ".exe" : "";
+        if (a.length > 1 && a[0].equals("replay")) { replay(java, exe, a[1]); return; }
         if (Files.exists(out)) try (Stream<Path> w = Files.walk(out)) { for (Path p : w.sorted(Comparator.reverseOrder()).toList()) Files.delete(p); }
         Files.createDirectories(out.resolve("classes"));
         if (a.length > 0 && a[0].equals("test")) { test(java, exe); return; }
@@ -61,9 +62,21 @@ public class Build {
 
     /** Runs the tests that need no Android device:  java Build.java test */
     static void test(String java, String exe) throws Exception {
-        run(java + "javac" + exe, "-d", "build/classes", "app/java/com/redrock/ride/ResLimiter.java", "test/ResLimiterTest.java");
+        run(java + "javac" + exe, "-d", "build/classes", core("ResLimiter"), core("BikeWire"), core("BikeTape"), "test/Replay.java", "test/ResLimiterTest.java", "test/BikeWireTest.java");
         run(java + "java" + exe, "-cp", "build/classes", "com.redrock.ride.ResLimiterTest");
+        run(java + "java" + exe, "-cp", "build/classes", "com.redrock.ride.BikeWireTest");
     }
+
+    /** Prints a recording from the bike as a table, and leaves build/ alone:  java Build.java replay test/captures/ride.txt */
+    static void replay(String java, String exe, String tape) throws Exception {
+        Path to = Files.createTempDirectory("replay");
+        try {
+            run(java + "javac" + exe, "-d", to, core("ResLimiter"), core("BikeWire"), core("BikeTape"), "test/Replay.java");
+            run(java + "java" + exe, "-cp", to, "com.redrock.ride.Replay", tape);
+        } finally { try (Stream<Path> w = Files.walk(to)) { for (Path p : w.sorted(Comparator.reverseOrder()).toList()) Files.delete(p); } }
+    }
+
+    static String core(String name) { return "app/java/com/redrock/ride/" + name + ".java"; }
 
     static void addDex(Path from, Path to, Path dex) throws IOException {
         try (ZipInputStream in = new ZipInputStream(Files.newInputStream(from)); ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(to))) {

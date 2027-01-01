@@ -5,11 +5,13 @@
   "scripts": {
     "check": "tsc",
     "test": "node --test \"test/*.test.ts\"",
-    "bundle": "esbuild src/main.ts --bundle --format=iife --target=chrome91 --outfile=dist/os.js --log-level=warning"
+    "bundle": "esbuild src/main.ts --bundle --format=iife --target=chrome91 --outfile=dist/os.js --log-level=warning",
+    "screens": "node --test \"screens/*.test.ts\""
   },
   "devDependencies": {
     "@types/node": "24.19.5",
     "esbuild": "0.28.2",
+    "playwright-core": "1.66.1",
     "typescript": "5.9.3"
   }
 }

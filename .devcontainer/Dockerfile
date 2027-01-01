@@ -25,6 +25,11 @@ COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm; ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx; node --version; npm --version
 
+# Chromium for the screen tests. Keep the version the same as playwright-core in web/package.json.
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+ARG PLAYWRIGHT=1.66.1
+RUN set -eux; npx -y "playwright-core@${PLAYWRIGHT}" install --with-deps --only-shell chromium; chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH"; rm -rf /var/lib/apt/lists/*; npm cache clean --force
+
 # Coding agents. Sign in inside the container: no account or key from the host is copied in.
 ARG CLAUDE_CODE=2.1.358
 ARG PASEO=0.23.2

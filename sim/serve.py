@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Runs the bike's screens in a browser with a pretend bike: python3 sim/serve.py, then open http://localhost:8000"""
-import functools, http.server, pathlib
+import functools, http.server, pathlib, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ASSETS, SIM = ROOT / "app/assets", ROOT / "sim"
@@ -31,5 +31,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print("Simulator: http://localhost:8000")
-    http.server.ThreadingHTTPServer(("127.0.0.1", 8000), functools.partial(Handler, directory=str(ASSETS))).serve_forever()
+    # Another port can be given, and 0 takes any free one: python3 sim/serve.py 0
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1]) if len(sys.argv) > 1 else 8000), functools.partial(Handler, directory=str(ASSETS)))
+    print(f"Simulator: http://localhost:{server.server_port}", flush=True)
+    server.serve_forever()

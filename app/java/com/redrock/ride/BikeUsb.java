@@ -14,7 +14,10 @@ import android.hardware.usb.UsbManager;
 import android.os.Build;
 import android.os.SystemClock;
 import android.util.Log;
-import java.util.Arrays;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
 
 /**
  * Reads the Peloton Bike+ directly over USB — our own code, no helper app, no Peloton service.
@@ -22,13 +25,12 @@ import java.util.Arrays;
  * The controller is a CDC serial device (vendor 0x317e, product 0xa005) at 115200 baud. We send an
  * identify packet to open a session, then poll for a 256-byte status frame carrying power, cadence
  * and resistance. The same link can also set the resistance motor (setResistance).
- * Protocol adapted from AfferFree (MIT), github.com/doudar/AfferFree.
+ * This class finds and opens the device; what is said on the wire is in BikeWire.
  */
 final class BikeUsb {
     interface Listener { void onReading(float watts, int rpm, int resistance); }
 
-    private static final int VID = 0x317e, PID = 0xa005, BAUD = 115200, SIZE = 256, TIMEOUT = 150;
-    private static final int H_IDENTIFY = 0xdeadfeed, H_STATUS = 0xdeadbeef, TRAILER = 0xccddeeff;
+    private static final int VID = 0x317e, PID = 0xa005, BAUD = 115200, TIMEOUT = 150;
     private static final String PERM = "com.redrock.ride.USB";
 
     private final Context ctx;
@@ -72,6 +74,7 @@ final class BikeUsb {
 
     private void loop() {
         while (running) {
+            changeTape();
             UsbDevice dev = find();
             if (dev == null && BikeSerial.present(ctx)) {             // the original Bike: readings only, the knob is manual
                 error = ""; motor = false;
@@ -96,8 +99,9 @@ final class BikeUsb {
                 error = "Allow USB access to the bike"; SystemClock.sleep(600); continue;
             }
             try { read(dev); }
-            catch (Exception e) { error = "Bike link dropped, reconnecting"; Log.w("RedRock", "usb " + e.getMessage()); SystemClock.sleep(900); }
+            catch (Exception e) { if (tape != null) tape.note("dropped: " + e.getMessage()); error = "Bike link dropped, reconnecting"; Log.w("RedRock", "usb " + e.getMessage()); SystemClock.sleep(900); }
         }
+        endTape();
     }
 
     private void read(UsbDevice dev) throws Exception {
@@ -111,70 +115,52 @@ final class BikeUsb {
             if (c.controlTransfer(0x21, 0x20, 0, ctrl.getId(), coding, coding.length, TIMEOUT) < 0) throw new Exception("set line coding failed");
             c.controlTransfer(0x21, 0x22, 3, ctrl.getId(), null, 0, TIMEOUT);
 
-            byte[] acc = new byte[2048]; int[] len = {0};
+            BikeWire.Port port = port(c, in, out);
+            if (tape != null) { tape.note("open"); port = tape.on(port); }
+            BikeWire wire = new BikeWire(port, in.getMaxPacketSize());
             limiter.cancel();                                         // never replay a request from before the link dropped
-            drain(c, in, acc, len);
-            send(c, out, packet(0x0026));                             // identify: open a session
-            byte[] id = frame(c, in, acc, len, H_IDENTIFY);
-            Log.i("RedRock", "identified bike, fw " + (be(id, 24) >>> 16) + "." + (be(id, 24) & 0xffff));
+            Log.i("RedRock", "identified bike, fw " + wire.open());
             boolean first = true;
             error = ""; motor = true;
-            while (running && um.hasPermission(dev)) {
-                send(c, out, packet(0x5259));                        // poll for a status frame
-                byte[] f = frame(c, in, acc, len, H_STATUS);
-                if (be(f, 252) != TRAILER) continue;
-                int r = be(f, 32), res = be(f, 36), tgt = be(f, 40), praw = be(f, 68);
-                if (r < 0 || r > 250 || res < 0 || res > 100 || praw < 0 || praw > 250000) continue;
-                watts = praw / 100f; rpm = r; resistance = res; knob = tgt; at = SystemClock.elapsedRealtime();
+            while (running && um.hasPermission(dev) && tapeWanted == 0) {
+                if (tape != null && tape.done(SystemClock.elapsedRealtime())) endTape();   // the link stays open
+                BikeWire.Reading r = wire.poll();
+                if (r == null) continue;
+                watts = r.watts; rpm = r.rpm; resistance = r.resistance; knob = r.knob; at = SystemClock.elapsedRealtime();
                 listener.onReading(watts, rpm, resistance);
                 if (first) { first = false; Log.i("RedRock", "first reading: " + watts + " W, " + rpm + " rpm, resistance " + resistance); }
-                int pr = limiter.next(at, resistance);                                   // drive the resistance motor: F5 64 59 F6 <level>
-                if (pr >= 0) { try { c.bulkTransfer(out, new byte[]{(byte) 0xf5, 0x64, 0x59, (byte) 0xf6, (byte) pr}, 5, TIMEOUT); } catch (Exception ignored) { } }
+                wire.drive(limiter, resistance);
                 SystemClock.sleep(90);
             }
         } finally { c.close(); }
     }
 
-    private static void send(UsbDeviceConnection c, UsbEndpoint out, byte[] b) throws Exception {
-        int n = c.bulkTransfer(out, b, b.length, TIMEOUT);
-        if (n != b.length) throw new Exception("write failed, sent " + n + " of " + b.length);
+    private static BikeWire.Port port(UsbDeviceConnection c, UsbEndpoint in, UsbEndpoint out) {
+        return new BikeWire.Port() {
+            @Override public int read(byte[] b, int ms) { return c.bulkTransfer(in, b, b.length, ms); }
+            @Override public int write(byte[] b, int ms) { return c.bulkTransfer(out, b, b.length, ms); }
+            @Override public long now() { return SystemClock.elapsedRealtime(); }
+        };
     }
 
-    private void drain(UsbDeviceConnection c, UsbEndpoint in, byte[] acc, int[] len) {
-        byte[] b = new byte[in.getMaxPacketSize()]; long end = SystemClock.elapsedRealtime() + 150;
-        while (SystemClock.elapsedRealtime() < end) if (c.bulkTransfer(in, b, b.length, 30) <= 0) break;
-        len[0] = 0;
+    // Recording. Only the bike-usb thread touches the tape.
+    private volatile int tapeWanted;
+    private BikeTape tape;
+    /** Write down all USB traffic for a while, for tests without a bike. The link is opened again first, so the tape has that too. */
+    void record(int seconds) { tapeWanted = seconds; }
+    private void changeTape() {
+        if (tape != null && tape.done(SystemClock.elapsedRealtime())) endTape();
+        if (tape != null) tape.flush();
+        int seconds = tapeWanted; if (seconds == 0) return;
+        tapeWanted = 0; endTape();
+        try {
+            File f = new File(ctx.getExternalFilesDir(null), "usb-" + System.currentTimeMillis() + ".txt");
+            tape = new BikeTape(new BufferedWriter(new FileWriter(f)), SystemClock.elapsedRealtime(), seconds * 1000L);
+            Log.i("RedRock", "recording usb to " + f);
+        } catch (IOException e) { Log.w("RedRock", "no usb recording: " + e.getMessage()); }
     }
+    private void endTape() { if (tape != null) { tape.close(); tape = null; Log.i("RedRock", "usb recording finished"); } }
 
-    /** Return the next 256-byte frame that begins with the given header, resyncing past partial data. */
-    private byte[] frame(UsbDeviceConnection c, UsbEndpoint in, byte[] acc, int[] len, int header) throws Exception {
-        byte[] part = new byte[in.getMaxPacketSize()];
-        long end = SystemClock.elapsedRealtime() + 500;
-        while (true) {
-            for (int i = 0; i + SIZE <= len[0]; i++) {
-                if (be(acc, i) == header) {
-                    byte[] f = Arrays.copyOfRange(acc, i, i + SIZE);
-                    int keep = len[0] - (i + SIZE); System.arraycopy(acc, i + SIZE, acc, 0, keep); len[0] = keep;
-                    // A reply is exactly four full packets, so the controller ends it with an empty one. Until that is
-                    // collected it is still busy sending, and its answer to the next request is lost (seen on firmware 4.5).
-                    if (keep == 0) { int n = c.bulkTransfer(in, part, part.length, 20); if (n > 0) { System.arraycopy(part, 0, acc, 0, n); len[0] = n; } }
-                    return f;
-                }
-            }
-            if (len[0] > acc.length - part.length) { int keep = SIZE; System.arraycopy(acc, len[0] - keep, acc, 0, keep); len[0] = keep; }
-            long left = end - SystemClock.elapsedRealtime();
-            int n = left <= 0 ? -1 : c.bulkTransfer(in, part, part.length, (int) left);
-            if (n < 0) {
-                StringBuilder h = new StringBuilder(); for (int i = 0; i < Math.min(len[0], 48); i++) h.append(String.format("%02x", acc[i] & 255));
-                Log.w("RedRock", "no " + Integer.toHexString(header) + " frame, got[" + len[0] + "]=" + h);
-                throw new Exception("frame timeout");
-            }
-            System.arraycopy(part, 0, acc, len[0], n); len[0] += n;
-        }
-    }
-
-    private static byte[] packet(int pair) { return new byte[]{(byte) 0xf5, (byte) (pair >> 8), (byte) pair, (byte) 0xf6}; }
-    private static int be(byte[] b, int o) { return (b[o] & 255) << 24 | (b[o + 1] & 255) << 16 | (b[o + 2] & 255) << 8 | b[o + 3] & 255; }
     private static UsbInterface iface(UsbDevice d, int kind) throws Exception {
         for (int i = 0; i < d.getInterfaceCount(); i++) if (d.getInterface(i).getInterfaceClass() == kind) return d.getInterface(i);
         throw new Exception("missing USB interface " + kind);

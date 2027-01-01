@@ -19,6 +19,7 @@ Without VS Code: `scripts/dev.sh scripts/build.sh` runs the same in the containe
 | `scripts/install-companion.sh` | receives backups from the bike, now and after every login. Data: `~/.local/share/switchback` |
 | `scripts/pair-companion.sh` | connects the bike to the companion, once |
 | `scripts/pair-phone.sh` | installs the phone app and connects it to the companion |
+| `scripts/record-bike.sh` | records the bike's USB traffic into `test/captures`, so the tests can play it back without the bike |
 | `scripts/restore-peloton.sh` | switches Peloton's own software back on and restarts the bike |
 
 The container has no USB access and no `adb`, but it can still reach the bike: while an adb server is running on the host, anything in the container can talk to it at `host.docker.internal:5037` (seen on a Mac with OrbStack). That includes installing apps and changing the resistance. `adb kill-server` on the host cuts this off until adb starts again.

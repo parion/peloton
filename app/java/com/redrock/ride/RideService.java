@@ -127,6 +127,7 @@ public class RideService extends Service {
             Log.i("RedRock", "computer set: " + n);
         }
         if (i != null && i.hasExtra("fake_bike")) link.simulate(Math.min(3600, i.getIntExtra("fake_bike", 0)));   // pretend readings for this many seconds, only without a bike
+        if (i != null && i.hasExtra("usb_log")) link.record(Math.max(1, Math.min(1800, i.getIntExtra("usb_log", 300))));   // write down the bike's USB traffic for this many seconds; scripts/record-bike.sh
         if (i != null && i.getStringExtra("backup_url") != null) backup.pair(i.getStringExtra("backup_url"), i.getStringExtra("backup_key"));
         if (i != null && i.hasExtra("backup")) backup.now();
         if (i != null && i.hasExtra("restore") && ride == null) backup.restore(() -> { MainActivity m = MainActivity.live; if (m != null) m.js("location.reload()"); });
