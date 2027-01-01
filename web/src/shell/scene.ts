@@ -20,10 +20,10 @@ export function build(): void {
   el('#sHome').innerHTML = LAYERS + `<i class="lay ground"></i><div id="bike"><div class="fly">${WHEEL}</div>${crank(false)}<img src="bike.svg" alt=""><div class="ring">${RING}</div>${crank(true)}</div>`;
   const all = (s: string) => [...document.querySelectorAll('#bike ' + s)], runs = [spin(all('.fly')[0]!, 400), spin(all('.ring')[0]!, 1000)];
   for (const [i, from] of [[0, ARM_AT + 180], [1, ARM_AT]] as const) runs.push(spin(all('.crank')[i]!, 1000, from), spin(all('.foot')[i]!, 1000, -from, -1));
-  legs = drive(runs);
+  legs = drive(runs, true);
 }
 /** rpm of the real bike, several times a second. Nothing runs while it stands still or another screen is open. */
-export function turn(rpm: number, seen: boolean): void { if (seen) legs.to(Math.round(rpm / 5) / 12); else legs.stop(); }
+export function turn(rpm: number, seen: boolean): void { if (seen) legs.to(Math.round(rpm / 2) / 30); else legs.stop(); }
 
 /** The far layers of the road: each goes slower than the one in front of it. */
 export const distance = () => ([['range', 170e3], ['mesas', 62e3]] as const).map(([name, ms]) => loop(el('#sRoad .' + name), [{ transform: 'translateX(0)' }, { transform: 'translateX(-1280px)' }], ms));

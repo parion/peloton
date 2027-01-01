@@ -11,6 +11,7 @@ import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.util.Base64;
@@ -50,9 +51,20 @@ public class MainActivity extends Activity {
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{ Manifest.permission.ACCESS_FINE_LOCATION }, 7);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        hidePelotonBar();
         makeWeb();
         IntentFilter f = new IntentFilter(Intent.ACTION_PACKAGE_ADDED); f.addAction(Intent.ACTION_PACKAGE_REMOVED); f.addDataScheme("package");
         registerReceiver(apps, f);
+    }
+
+    /** Peloton's Android shows its bottom bar even over full-screen apps, unless the window in front carries this private flag.
+     *  It counts for this window only, so the bar and its home button are still there in other apps. */
+    private void hidePelotonBar() {
+        if (!"Peloton".equalsIgnoreCase(Build.BRAND)) return;
+        try {
+            WindowManager.LayoutParams a = getWindow().getAttributes(); java.lang.reflect.Field f = WindowManager.LayoutParams.class.getField("privateFlags");
+            f.setInt(a, f.getInt(a) | 0x80000000); getWindow().setAttributes(a);
+        } catch (ReflectiveOperationException e) { Log.w("RedRock", "Peloton bar stays", e); }
     }
 
     private void makeWeb() {
