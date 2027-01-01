@@ -8,7 +8,7 @@ export interface Workout { test?: [number, number]; name: string; sub: string; s
 interface Bike {
   state(): string; ride(id: string): string; pref(k: string): string; setPref(k: string, v: string): void;
   since(n: number): string; session(): string; hud(value: string, label: string): void;
-  open(pkg: string): boolean; hr(on: boolean): void; hrSearch(on: boolean): void; hrFound(): string; backup(): string; nudge(by: number): void;
+  open(pkg: string): boolean; nuvio(type: string, id: string): boolean; hr(on: boolean): void; hrSearch(on: boolean): void; hrFound(): string; backup(): string; nudge(by: number): void;
   music(): string; musicDo(what: string, arg: string): void; musicBrowse(id: string): void; musicFind(words: string): void; musicAccess(): void; songArt(id: string): string;
   videoBrowse(id: string): void; videoFind(words: string): void; videoPlay(list: string, i: number): void; videoPage(kind: string, url: string, title: string): void; videoBack(): void;
 }
