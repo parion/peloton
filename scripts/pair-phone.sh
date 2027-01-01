@@ -14,7 +14,7 @@ key=$(there 'cat "$HOME/.local/share/switchback/phone-key"') || { echo "No key f
 host=${2:-$(there 'ip -4 route get 1.1.1.1' | sed -n 's/.* src \([0-9.]*\).*/\1/p')}
 [ -n "$host" ] || { echo "Could not find the companion's address. Give it as the second argument."; exit 1; }
 serial=$(adb devices -l | awk '!/model:PLTN_TTR01/ && $2=="device" {print $1}')
-[ "$(wc -w <<<"$serial")" = 1 ] || { echo "Expected exactly one connected phone. Check the cable and USB debugging."; exit 1; }
+[ "$(wc -w <<<"$serial")" -eq 1 ] || { echo "Expected exactly one connected phone. Check the cable and USB debugging."; exit 1; }
 adb -s "$serial" install -r build/phone.apk
 out=$(adb -s "$serial" shell am broadcast --include-stopped-packages -n com.redrock.phone/com.redrock.ride.PhonePair --es url "http://$host:8787" --es key "$key")
 grep -q 'data="paired"' <<<"$out" || { echo "The phone did not take the key."; exit 1; }
