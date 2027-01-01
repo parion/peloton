@@ -4,6 +4,7 @@ import { icon, type Icon } from './icons.ts';
 import { bend, clock, wavePath } from './wave.ts';
 import { Lists, type Item } from './lists.ts';
 import { sortOut, type Kept } from './mixes.ts';
+import { still } from './motion.ts';
 import { from, powerSong, powerSongs, shuffle } from './power.ts';
 
 /** The music screen, the small player in the bar and the wave above the bar. Metrolist does the playing; Music.java is the link. */
@@ -91,6 +92,7 @@ export function nowCard(): void {
     <div class="mc sm">${s.can.TOGGLE_LIKE ? `<button class="press${liked(s) ? ' on' : ''}" data-mus="like" aria-label="Like">${icon('heart')}</button>` : '<i></i>'}<button class="press" data-mus="quieter" aria-label="Quieter">${icon('minus')}</button><i class="vol"><u style="width:${Math.round((now.vol ?? 0) * 100)}%"></u></i><button class="press" data-mus="louder" aria-label="Louder">${icon('plus')}</button></div>`
     : `<i class="cov ${tv ? 'wide' : 'huge'}">${icon(tv ? 'play' : 'note')}</i><b class="mt">${tv ? 'Nothing on' : 'Nothing playing'}</b><span class="ma">${tv ? 'Your numbers float on top' : 'Pick something to ride to'}</span>${!tv && now.installed && now.allowed ? '<button class="btn mbtn" data-mus="play">Pick up where I left off</button>' : ''}`;
   if (c.dataset.h !== html) { c.dataset.h = html; c.innerHTML = html; }
+  const t = s?.title ?? ''; if (c.dataset.t !== undefined && c.dataset.t !== t && !still) c.querySelectorAll('.cov,.mt,.ma').forEach((e, i) => e.animate([{ transform: i ? 'translateY(10px)' : 'scale(.9)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, delay: i * 50, fill: 'backwards', easing: 'cubic-bezier(.2,.8,.2,1)' })); c.dataset.t = t;
   progress();
 }
 const liked = (s: Song) => /^remove/i.test(String(s.can.TOGGLE_LIKE));

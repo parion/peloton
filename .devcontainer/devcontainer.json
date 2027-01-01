@@ -4,9 +4,10 @@
   "build": { "dockerfile": "Dockerfile", "options": ["--platform=linux/amd64"] },
   "remoteUser": "vscode",
   // SELinux hosts (Fedora, Bazzite): let the container read the mounted project folder.
-  // No USB devices, no host network and no privileged mode: the container cannot reach the bike.
+  // No USB devices, no host network and no privileged mode. The bike is still reachable through an adb server
+  // running on the host, at host.docker.internal:5037.
   "runArgs": ["--platform=linux/amd64", "--security-opt=label=disable", "--cap-drop=NET_RAW"],
   "forwardPorts": [8000],
   "portsAttributes": { "8000": { "label": "Bike simulator" } },
-  "customizations": { "vscode": { "extensions": ["redhat.java"] } }
+  "customizations": { "vscode": { "extensions": ["redhat.java", "anthropic.claude-code"] } }
 }

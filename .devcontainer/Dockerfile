@@ -7,7 +7,7 @@ ARG CMDLINE_TOOLS=commandlinetools-linux-17093898_latest.zip
 ARG CMDLINE_TOOLS_SHA1=004febf4fc1c08a429c3a8bb9811ce5b48c69652
 
 # Building this image accepts the Android SDK licence: https://developer.android.com/studio/terms
-# platform-tools (adb) is left out on purpose: the container builds, the host deploys.
+# platform-tools (adb) is left out: the scripts deploy from the host. That does not cut the container off from the bike, see README.md.
 SHELL ["/bin/bash", "-c"]
 RUN set -eux; \
     apt-get update; apt-get install -y --no-install-recommends unzip python3; rm -rf /var/lib/apt/lists/*; \
@@ -24,3 +24,8 @@ RUN set -eux; \
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm; ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx; node --version; npm --version
+
+# Coding agents. Sign in inside the container: no account or key from the host is copied in.
+ARG CLAUDE_CODE=2.1.358
+ARG PASEO=0.23.2
+RUN set -eux; npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE}" "@getpaseo/cli@${PASEO}"; npm cache clean --force; claude --version; paseo --version

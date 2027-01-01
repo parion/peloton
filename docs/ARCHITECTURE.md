@@ -6,7 +6,7 @@
 | Session engine | `web/src/kernel` | Plays the running session, draws it, hands each module its API |
 | Modules | `web/src/modules` | One folder or file each, listed in `web/src/main.ts` |
 | Shell | `web/src/shell` | Home, the rail and bar around every screen, and the ride screen with its road |
-| Look | `app/assets/style.css`, `home.svg`, `road.svg` | Colours, type, layout and scenery |
+| Look | `app/assets/style.css` and the `.svg` files beside it | Colours, type, layout, transitions and scenery |
 | Older screens | `app/assets/app.js` | Ride list, summary, progress, pop-ups and races against one ride, from Red Rock. They move to `web/` when they need changing. |
 | Companion | `companion/` | Second copy of rides and settings, on a computer at home, and the link to the phone |
 | Phone app | `phone/` | Weight from Health Connect to the bike, rides from the bike to Health Connect |
@@ -20,6 +20,17 @@
 5. **Formats have versions.** `Ride.VERSION` for ride documents, `Store.DB_VERSION` for the table, `Session.version` for each session. A ride whose session version no longer matches still opens, without its session result.
 
 `web/src/kernel/physics.ts` and `Ride.speed` must stay identical, or races stop matching the recorded distance.
+
+## Scenery and movement
+
+The desert is a stack of strips, back to front: `clouds`, `range`, `mesas`, and on the home screen `ground` and `bike`. The first three repeat every 1280 pixels. `scene.ts` builds both scenes and turns the home screen's bike with the real cadence. `ride.ts` draws the road, which lies on a very large wheel: turning it carries the markings, trees and grass along the curve. `rider.ts` has the cyclists, and `legs.ts` works out their knees.
+
+- **Only animate `transform` and `opacity` in anything that keeps running.** The tablet then moves finished pictures. Animating a stroke or a path redraws it every frame.
+- **Each large strip that turns costs about 1 ms a frame**, so there are three. Your own rider has separate limbs; past rides are one filmstrip each.
+- **Movement stands still when nobody pedals**, and stops on other screens. `drive()` in `motion.ts` does the speeding up and rolling out.
+- A screen moves in once, when it opens: `.enter` in `style.css`, set by `show()` in `app.js`. Everything respects Android's setting to remove animations.
+
+To check smoothness on the tablet, compare the times frames reach the display (`dumpsys SurfaceFlinger --latency`). The "janky" count of `dumpsys gfxinfo` also counts frames that waited in line but were on time.
 
 ## Music
 
