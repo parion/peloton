@@ -222,7 +222,7 @@ public class RideService extends Service {
             boolean ok = link.live(); Ride r = ride;
             JSONObject o = new JSONObject().put("live", ok).put("error", link.error)
                 .put("w", ok ? Math.round(link.watts) : 0).put("c", ok ? link.rpm : 0).put("r", ok ? link.resistance : 0)
-                .put("hrDev", hr != null && hr.linkedTo()).put("mph", ok ? mph(link.watts) : 0).put("app", trainer.wifi || trainer.ble).put("trainerOn", trainerOn).put("hrOn", hrOn).put("hr", hrOn && hr != null && hr.live() ? hr.bpm : 0);
+                .put("motor", ok && link.motor).put("want", link.wanted()).put("hrDev", hr != null && hr.linkedTo()).put("mph", ok ? mph(link.watts) : 0).put("app", trainer.wifi || trainer.ble).put("trainerOn", trainerOn).put("hrOn", hrOn).put("hr", hrOn && hr != null && hr.live() ? hr.bpm : 0);
             if (r != null) {
                 JSONObject s = r.summary(); JSONObject st = r.step();
                 s.put("paused", r.paused).put("still", r.still).put("planned", r.planned()).put("last", r.n > 0 ? r.w[r.n - 1] : 0);

@@ -2,11 +2,9 @@ package com.redrock.ride;
 
 import android.content.Intent;
 import android.graphics.Canvas;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
-import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.view.MotionEvent;
 import android.view.View;
@@ -15,18 +13,19 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import java.util.Locale;
 
-/** The glass bar that floats over YouTube, Netflix and everything else. Drag to move it. */
+/** The bar that floats over YouTube, Netflix and everything else. Drag to move it. */
 final class HudView extends View {
     static final int W = 1500, H = 112;
-    private static final int[] ZONE = {0xFFB9AEB4, 0xFF35D6BE, 0xFFA6E05A, 0xFFFFC44D, 0xFFFF7D45, 0xFFFF4483, 0xFFC27BFF};
+    private static final int[] ZONE = {0xFFC3C9C6, 0xFF35D6BE, 0xFFA6E05A, 0xFFFFB000, 0xFFFF7D45, 0xFFFF5440, 0xFFC27BFF};
     private final RideService svc;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF box = new RectF(2, 2, W - 2, H - 2);
-    private final Typeface light = Typeface.create("sans-serif-light", Typeface.NORMAL), medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private final Typeface bold, medium;
     private WindowManager wm; private WindowManager.LayoutParams lp;
     private float dx, dy; private int sx, sy; private boolean moved;
 
-    HudView(RideService s) { super(s); svc = s; setContentDescription("Ride metrics"); }
+    HudView(RideService s) { super(s); svc = s; bold = font(600); medium = font(500); setContentDescription("Ride metrics"); }
+    private Typeface font(int weight) { return new Typeface.Builder(svc.getAssets(), "HankenGrotesk.ttf").setFontVariationSettings("'wght' " + weight).build(); }
     void attach(WindowManager w, WindowManager.LayoutParams l) { wm = w; lp = l; }
 
     static int zone(double w, int ftp) {
@@ -43,14 +42,12 @@ final class HudView extends View {
     @Override protected void onDraw(Canvas c) {
         c.scale(svc.hudScale, svc.hudScale);   // bar is designed at W x H, then scaled to taste
         Ride r = svc.ride; boolean ok = svc.link.live();
-        p.setStyle(Paint.Style.FILL); p.setShader(new LinearGradient(0, 0, 0, H, 0xB8372A30, 0xD0140D12, Shader.TileMode.CLAMP)); c.drawRoundRect(box, H / 2f, H / 2f, p);
-        p.setShader(new LinearGradient(0, 0, 0, H, 0xCCFFFFFF, 0x22FFFFFF, Shader.TileMode.CLAMP)); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2); c.drawRoundRect(box, H / 2f, H / 2f, p);
-        p.setShader(null);
+        p.setStyle(Paint.Style.FILL); p.setColor(0xF01F2322); c.drawRoundRect(box, H / 2f, H / 2f, p);
         icon(c, 58, "home"); icon(c, W - 58, r == null || r.paused ? "play" : "pause");
         volBtn(c, 1232, false); volBtn(c, 1324, true); text(c, "volume", 1278, 92, 22, 0xC8FFFFFF, medium, Paint.Align.CENTER);
         int b = svc.hrOn && svc.hr.live() ? svc.hr.bpm : 0;   // heart rate, coloured by zone
         metric(c, 1088, b > 0 ? String.valueOf(b) : svc.hrOn ? "\u2013" : "Off", b > 0 ? "bpm" : "heart rate", b > 0 ? ZONE[1 + hrZone(b, svc.hrMax())] : 0x99FFFFFF);
-        if (!ok) { text(c, "Waiting for the bike sensors", 470, 68, 34, 0xFFFFFFFF, light, Paint.Align.CENTER); return; }
+        if (!ok) { text(c, "Waiting for the bike sensors", 470, 68, 34, 0xFFFFFFFF, bold, Paint.Align.CENTER); return; }
         int w = Math.round(svc.link.watts), ftp = r == null ? 0 : r.ftp;
         metric(c, 185, r == null ? "Ready" : time(r.n), r == null ? "press play" : r.paused ? "paused" : r.still ? "pedal to go" : "time", 0xFFFFFFFF);
         metric(c, 360, String.valueOf(w), "watts", ftp > 0 ? ZONE[zone(w, ftp)] : 0xFFFFFFFF);
@@ -59,13 +56,13 @@ final class HudView extends View {
         metric(c, 800, String.valueOf(Math.round(svc.mph(svc.link.watts))), "mph", 0xFFFFFFFF);
         JSONObject s = null; try { if (r != null) s = r.step(); } catch (JSONException ignored) { }
         String[] x = svc.hudText;   // what the running session wants to show
-        if (r != null && x != null) metric(c, 944, x[0], x[1], 0xFFFFC44D);
+        if (r != null && x != null) metric(c, 944, x[0], x[1], 0xFFFFB000);
         else if (s != null) metric(c, 944, s.optInt("target") + " W", time(s.optInt("left")) + " left", ZONE[zone(s.optInt("target"), ftp)]);
         else metric(c, 944, String.format(Locale.US, "%.0f", r == null ? 0 : r.joules / 1000), "kJ", 0xFFFFFFFF);
     }
 
     private void metric(Canvas c, float x, String v, String label, int color) {
-        text(c, v, x, 62, 46, color, light, Paint.Align.CENTER); text(c, label, x, 92, 22, 0xC8FFFFFF, medium, Paint.Align.CENTER);
+        text(c, v, x, 62, 46, color, bold, Paint.Align.CENTER); text(c, label, x, 92, 22, 0xC8FFFFFF, medium, Paint.Align.CENTER);
     }
     private void text(Canvas c, String s, float x, float y, float size, int color, Typeface t, Paint.Align a) {
         p.setStyle(Paint.Style.FILL); p.setTypeface(t); p.setTextSize(size); p.setColor(color); p.setTextAlign(a); c.drawText(s, x, y, p);

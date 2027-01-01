@@ -19,13 +19,13 @@
   const tile = (pkg, name) => ({ pkg, name, icon: 'rouvy.svg' });
   window.Bike = {
     state() {
-      const on = bike.live, o = { live: on, error: on ? '' : 'Simulated link loss', w: on ? watts() : 0, c: on ? bike.rpm : 0, r: on ? bike.res : 0, mph: speed(watts(), (def.kg || 79.4) + 9) * 2.2369363, app: false, trainerOn: trainer, hrOn, hrDev: !!get('pref:hrdev_' + get('pref:user')), hr: hrOn ? bike.hr : 0 };
+      const on = bike.live, o = { live: on, error: on ? '' : 'Simulated link loss', w: on ? watts() : 0, c: on ? bike.rpm : 0, r: on ? bike.res : 0, mph: speed(watts(), (def.kg || 79.4) + 9) * 2.2369363, app: false, trainerOn: trainer, hrOn, hrDev: !!get('pref:hrdev_' + get('pref:user')), hr: hrOn ? bike.hr : 0, motor: on, want: -1 };
       if (ride) o.ride = { ...sum(ride), paused: ride.paused, still: ride.still, planned: ride.steps.reduce((a, s) => a + s.d, 0), last: ride.w[ride.w.length - 1] || 0, step: step(ride) };
       return JSON.stringify(o);
     },
     defaults: j => { def = JSON.parse(j); },
     begin: j => { if (!ride) ride = { id: Date.now(), name: 'Free ride', steps: [], ftp: 0, kg: 75, user: '', ...JSON.parse(j), w: [], c: [], r: [], h: [], m: 0, paused: false, still: true }; return true; },
-    hr: on => { hrOn = on; }, trainer: on => { trainer = on; note('Wi-Fi trainer', on); },
+    hr: on => { hrOn = on; }, nudge: by => { if (bike.live) bike.res = Math.max(0, Math.min(90, bike.res + Math.sign(by))); }, trainer: on => { trainer = on; note('Wi-Fi trainer', on); },
     toggle: () => { if (ride) ride.paused = !ride.paused; else Bike.begin(JSON.stringify(def)); },
     end: () => { const r = ride; ride = null; if (!r || r.w.length < 60) return '0'; const a = load(); a[r.id] = full(r); store(a); return '' + r.id; },
     trace: () => ride ? JSON.stringify(full(ride)) : 'null',
@@ -55,11 +55,11 @@
   bike.bar = document.createElement('span');
   addEventListener('DOMContentLoaded', () => {
     const d = document.createElement('div');
-    d.style.cssText = 'position:fixed;right:8px;bottom:150px;flex-direction:column;z-index:999;background:#000c;color:#fff;padding:8px 12px;border-radius:8px;font:13px sans-serif;display:flex;gap:12px;align-items:center';
+    d.style.cssText = 'position:fixed;right:8px;bottom:112px;flex-direction:column;z-index:999;background:#000c;color:#fff;padding:8px 12px;border-radius:8px;font:13px sans-serif;display:flex;gap:12px;align-items:center';
     d.innerHTML = '<b>SIM</b>' + [['rpm', 0, 130], ['res', 0, 100], ['hr', 0, 200]].map(([k, a, b]) => `<label>${k} <input type="range" data-sim="${k}" min="${a}" max="${b}" value="${bike[k]}" style="width:90px"> <span>${bike[k]}</span></label>`).join('') + '<label><input type="checkbox" checked data-live> linked</label>';
     d.addEventListener('input', e => { const t = e.target; if (t.dataset.sim) { bike[t.dataset.sim] = +t.value; t.nextElementSibling.textContent = t.value; } else bike.live = t.checked; });
     const s = document.createElement('button'); s.textContent = 'Sample history'; s.style.textDecoration = 'underline'; s.onclick = () => { seed(); location.reload(); };
-    d.append(s, bike.bar); document.body.append(d);
+    d.append(s, bike.bar); if (!Q.has('shot')) document.body.append(d);
     // ?click=sel1|sel2 taps through screens by itself, for screenshots
     (Q.get('click') || '').split('|').filter(Boolean).forEach((c, i) => setTimeout(() => { const e = document.querySelector(c); if (e) e.click(); else console.error('nothing to click: ' + c); }, 800 + i * 400));
   });

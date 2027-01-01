@@ -1,4 +1,4 @@
-# Peloton OS
+# Switchback
 
 A home screen and module system for the Peloton Bike+ (PLTN-TTR01), based on [Red Rock](https://red-rock-bike.vercel.app). It is an Android app that replaces Peloton's home screen. Peloton's Android stays underneath.
 
@@ -28,6 +28,8 @@ How it fits together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). New modules:
 
 ## Changes from Red Rock
 
+- New look and name. The typeface is [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk), under the SIL Open Font License in `app/assets/HankenGrotesk-OFL.txt`.
+- Resistance buttons on screen.
 - `ResLimiter` is the only path to the resistance motor: at most 90, in steps of at most 3 up or 10 down every half second.
 - The Wi-Fi trainer (ROUVY, Zwift) is off until switched on in the rider panel. While it is on, any device on the network can change the resistance, within those limits.
 - Only adb and the app itself can send commands to the ride service.

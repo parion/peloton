@@ -10,7 +10,14 @@ export interface RideDoc extends RideSummary { w: number[]; c: number[]; r: numb
 
 export interface Rider { id: string; name: string; ftp: number; kg: number; hrMax: number }
 
-export interface LiveState { live: boolean; w: number; c: number; r: number; mph: number; hr: number; ride?: { id: number; t: number; paused: boolean; still: boolean; user: string } }
+export interface LiveState { live: boolean; w: number; c: number; r: number; mph: number; hr: number; error?: string;
+  /** motor: resistance can be set from the screen. want: the level it is moving to, or -1. app: ROUVY or Zwift is connected. */
+  motor?: boolean; want?: number; app?: boolean; trainerOn?: boolean; hrOn?: boolean; hrDev?: boolean;
+  ride?: {
+    id: number; name: string; t: number; m: number; kj: number; avgW: number; ftp: number; paused: boolean; still: boolean; user: string;
+    planned: number; step?: { target: number; rpm: number; cue: string; left: number };
+  };
+}
 
 /** What a session shows right now. The engine draws it on the ride screen and the floating bar. */
 export interface Frame {
@@ -20,7 +27,9 @@ export interface Frame {
   left?: number;
   hud?: { value: string; label: string };
   /** Riders around you: metres ahead (+) or behind (-). */
-  field?: { name: string; gap: number; out?: boolean }[];
+  field?: { name: string; gap: number; out?: boolean; score?: number }[];
+  /** Your own points, when the ride is scored on points instead of distance. */
+  score?: number;
   /** Changes when something happens that deserves a sound. */
   sound?: { id: string; kind: 'good' | 'bad' | 'mark' };
 }
@@ -60,7 +69,7 @@ export interface Module {
   /** Inside a 24 x 24 SVG. */
   icon?: string;
   needs: Need[];
-  /** A session module gets a card on the home screen, others a dock tile. */
+  /** Session modules come first on the home screen and hide from the bar during a ride. */
   session?: Session<any, any>;
   open(el: HTMLElement, api: Api): void;
   data?(state: LiveState): void;

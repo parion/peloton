@@ -77,7 +77,7 @@ export const pack: Session<PackCfg, PackState> = {
       const p = s.t / cfg.secs;
       return { headline: done ? 'Baseline set' : p < 0.25 ? 'Settle in, easy' : p < 0.8 ? 'Find a pace you could hold for an hour' : 'Last stretch, empty the tank', detail: done ? 'Next time you have someone to race' : `${(s.m / 1609.34).toFixed(1)} miles so far`, left, hud: { value: clock(left), label: 'left' }, ...(sound && { sound }) };
     }
-    const field = cfg.rivals.map((r, i) => ({ name: r.name, gap: at(r, t) - s.m, out: s.out.includes(i + 1) }));
+    const field = cfg.rivals.map((r, i) => ({ name: r.name, gap: at(r, t) - s.m, out: s.out.includes(i + 1), ...(cfg.format === 'sprints' && { score: s.points[i + 1]! }) }));
     const ahead = field.filter(f => !f.out && f.gap > 0).sort((a, b) => a.gap - b.gap)[0], behind = field.filter(f => !f.out && f.gap <= 0).sort((a, b) => b.gap - a.gap)[0];
     const chase = ahead ? `${ahead.name} is ${Math.round(ahead.gap)} m ahead` : behind ? `${behind.name} is ${Math.round(-behind.gap)} m behind` : 'Nobody left to chase';
     const next = cfg.format === 'elimination' ? cfg.cuts.find(c => c > s.t) : cfg.format === 'sprints' ? cfg.sprints.find(c => c > s.t) : undefined;
@@ -85,8 +85,8 @@ export const pack: Session<PackCfg, PackState> = {
     const sprinting = cfg.format === 'sprints' ? cfg.sprints.find(c => s.t >= c && s.t < c + SPRINT) : undefined;
     return {
       headline: done ? `${nth(s.place)} of ${n}. Ride on or end it` : sprinting !== undefined ? `Sprint! ${sprinting + SPRINT - s.t}` : fresh ? fresh.text : s.out.includes(0) ? 'Riding for distance' : `${nth(s.place)} of ${n}`,
-      detail: done ? FORMATS[cfg.format].name : [cfg.format === 'sprints' ? `${s.points[0]} points` : chase, soon].filter(Boolean).join(', '),
-      left, field, hud: { value: `${s.place}/${n}`, label: ahead && !done ? `${Math.round(ahead.gap)} m to next` : 'place' }, ...(sound && { sound }),
+      detail: done ? FORMATS[cfg.format].name : [cfg.format === 'sprints' ? `${s.points[0]} point${s.points[0] === 1 ? '' : 's'}` : chase, soon].filter(Boolean).join(', '),
+      left, field, ...(cfg.format === 'sprints' && { score: s.points[0]! }), hud: { value: `${s.place}/${n}`, label: ahead && !done ? `${Math.round(ahead.gap)} m to next` : 'place' }, ...(sound && { sound }),
     };
   },
 
@@ -95,7 +95,7 @@ export const pack: Session<PackCfg, PackState> = {
     if (s.t < cfg.secs) return [`${name}: stopped at ${clock(s.t)} of ${clock(cfg.secs)}`];
     if (cfg.format === 'baseline') return ['Baseline set'];
     const close = cfg.rivals.map(r => ({ name: r.name, gap: s.m - at(r, cfg.secs) })).sort((a, b) => Math.abs(a.gap) - Math.abs(b.gap))[0]!;
-    return [`${nth(s.place)} of ${n}, ${name.toLowerCase()}`, ...(cfg.format === 'sprints' ? [`${s.points[0]} sprint points`] : []),
+    return [`${nth(s.place)} of ${n}, ${name.toLowerCase()}`, ...(cfg.format === 'sprints' ? [`${s.points[0]} sprint point${s.points[0] === 1 ? '' : 's'}`] : []),
       `${Math.round(Math.abs(close.gap))} m ${close.gap >= 0 ? 'ahead of' : 'behind'} ${close.name}`, ...(s.dropped ? [`Out at ${clock(s.dropped)}`] : [])];
   },
 };

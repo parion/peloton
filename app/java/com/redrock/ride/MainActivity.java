@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
 
     private void makeWeb() {
         web = new WebView(this);
-        web.setBackgroundColor(0xFF140D12);
+        web.setBackgroundColor(0xFF000000);
         WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setTextZoom(100);
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onConsoleMessage(ConsoleMessage m) { Log.i("RedRock", "js:" + m.lineNumber() + " " + m.message()); return true; }
@@ -97,6 +97,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void defaults(String json) { RideService s = RideService.live; if (s != null) s.setDefaults(json); }
         @JavascriptInterface public boolean begin(String json) { try { RideService.live.begin(json); return true; } catch (Exception e) { Log.e("RedRock", "begin", e); return false; } }
         @JavascriptInterface public void hr(boolean on) { RideService s = RideService.live; if (s != null) s.setHr(on); }
+        /** One resistance level up or down. ResLimiter has the last word. */
+        @JavascriptInterface public void nudge(int by) { RideService s = RideService.live; if (s != null && s.link != null) s.link.nudge(by); }
         @JavascriptInterface public void trainer(boolean on) { RideService s = RideService.live; if (s != null) s.setTrainer(on); }
         @JavascriptInterface public void toggle() { RideService s = RideService.live; if (s != null) s.toggle(); }
         @JavascriptInterface public String end() { RideService s = RideService.live; return String.valueOf(s == null ? 0 : s.end()); }

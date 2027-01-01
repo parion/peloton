@@ -1,9 +1,9 @@
 # Modules
 
-Write a `Module` (see `web/src/kernel/types.ts`) and add it to the list in `web/src/main.ts`. Two kinds:
+Write a `Module` (see `web/src/kernel/types.ts`) and add it to the list in `web/src/main.ts`. The first three in the list get a button in the bar; all of them are on the home screen and under All apps. Two kinds:
 
-- **Screen**: a dock tile that opens a screen. Example: `modules/gauges.ts`.
-- **Session**: a card that starts a ride it controls. Example: `modules/pack/`.
+- **Screen**: opens from the home screen and the bar, also during a ride. Example: `modules/gauges.ts`.
+- **Session**: starts a ride it controls. Hidden from the bar while riding. Example: `modules/pack/`.
 
 ## What a module gets
 
@@ -23,6 +23,12 @@ This keeps modules tidy. It is not a security wall: modules run in the same page
 `init(config)` gives the first state, `step(state, sample, config)` the next one each second, `frame` what to show and `result` the summary lines. `step` must be pure: no clock, no random numbers, no storage, and no changes to the state it was given. Raise `version` when saved rides would play out differently.
 
 Write the logic in a file without screen code, and test it like `web/test/pack.test.ts` does.
+
+`frame` can return `field`, the riders around you. They become ghosts on the road and rows in the standings. Give them a `score` when points decide the order instead of distance.
+
+## Look
+
+Use the classes in `app/assets/style.css`: `pcard` for a grey card, `btn` and `btn main`, `seg` for a choice, `gauges` for big numbers. Icons are lines in a 24 x 24 box.
 
 ## Trying it
 

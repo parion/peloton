@@ -2,8 +2,8 @@
 const $=s=>document.querySelector(s), B=window.Bike;
 const J=s=>{try{return JSON.parse(s)}catch(e){return null}}, esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const mmss=s=>{s=Math.max(0,Math.round(s));const h=s/3600|0,m=(s/60|0)%60,x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
-const ZC=['#b9aeb4','#35d6be','#a6e05a','#ffc44d','#ff7d45','#ff4483','#c27bff'], ZN=['Easy','Endurance','Tempo','Threshold','Hard','Very hard','All out'];
-const zone=(w,f)=>f?[.55,.75,.9,1.05,1.2,1.5].findIndex(x=>w/f<=x):-1, zc=(w,f)=>{if(!f)return'#ffd9c4';const z=zone(w,f);return ZC[z<0?6:z]};
+const ZC=['#a9afac','#2fa69a','#7db343','#ffb000','#f5862e','#e3402b','#8e5bd0'], ZN=['Easy','Endurance','Tempo','Threshold','Hard','Very hard','All out'];
+const zone=(w,f)=>f?[.55,.75,.9,1.05,1.2,1.5].findIndex(x=>w/f<=x):-1, zc=(w,f)=>{if(!f)return'#a9afac';const z=zone(w,f);return ZC[z<0?6:z]};
 /* heart-rate zones by % of max HR */
 const HZC=[ZC[1],ZC[2],ZC[3],ZC[4],ZC[5]], HZN=['Recovery','Endurance','Tempo','Threshold','Max'];
 const hzone=(b,m)=>b&&m?[.6,.7,.8,.9,9].findIndex(x=>b/m<=x):-1, hzc=(b,m)=>{const z=hzone(b,m);return z<0?'':HZC[z]};
@@ -20,8 +20,8 @@ const W=[
 const len=w=>w.s.reduce((a,x)=>a+x[0],0);
 
 /* Riders live on the bike and are added, renamed and removed on screen. setup.js can supply the first ones. */
-const SETUP=window.SETUP||{}, MAXR=8, NOBODY={id:'',name:'Rider',photo:''}, FACE=['#ff7d45','#35a596','#8f6bd6','#d9527c','#4d86c9','#b9862a','#6f9a3a','#a65b4a'];
-const initials=u=>{const n=u.name.trim().split(/\s+/),t=((n[0]||'?')[0]+(n[1]||'').slice(0,1)).toUpperCase(),i=Math.max(0,USERS.indexOf(u));return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="${FACE[i%FACE.length]}"/><text x="50" y="65" font-family="sans-serif" font-size="42" fill="#fff" text-anchor="middle">${esc(t)}</text></svg>`)};
+const SETUP=window.SETUP||{}, MAXR=8, NOBODY={id:'',name:'Rider',photo:''}, FACE=['#7c827f','#35a596','#8f6bd6','#d9527c','#4d86c9','#b9862a','#6f9a3a','#a65b4a'];
+const initials=u=>{const n=u.name.trim().split(/\s+/),t=((n[0]||'?')[0]+(n[1]||'').slice(0,1)).toUpperCase(),i=Math.max(0,USERS.indexOf(u));return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="${FACE[i%FACE.length]}"/><text x="50" y="65" font-family="sans-serif" font-weight="600" font-size="40" fill="#fff" text-anchor="middle">${esc(t)}</text></svg>`)};
 let USERS=J(B.pref('riders'))||[];
 const saveRiders=()=>B.setPref('riders',JSON.stringify(USERS.map(({id,name,file})=>({id,name,file}))));
 const loadPhoto=u=>u.photo=B.photo(u.id)||u.file||initials(u);
@@ -60,11 +60,11 @@ function calBars(r){
   if(calTab==='w')return Array.from({length:10},(_,k)=>{const i=9-k,a=dayAgo(i*7+6),b=dayAgo(i*7-1);return{v:sum(a,b),x:i?md(a):'Last 7',name:i?md(a)+' to '+md(dayAgo(i*7)):'Last 7 days'}});
   return Array.from({length:12},(_,k)=>{const i=11-k,a=new Date(n.getFullYear(),n.getMonth()-i,1),b=new Date(n.getFullYear(),n.getMonth()-i+1,1);return{v:sum(+a,+b),x:a.toLocaleDateString([], {month:'short'}),name:a.toLocaleDateString([], {month:'long',year:'numeric'})}})}
 function calCard(){const r=uRides(user),n=new Date(),since=t=>cal(kcalOf(r.filter(x=>x.id>=t))),b=calBars(r),mx=Math.max(1,...b.map(x=>x.v)),p=calPick<0||calPick>=b.length?b.length-1:calPick;
-  return `<div class="pcard glass" id="calCard"><div class="calhead"><h2 style="font-size:28px">Calories burned riding</h2><div class="seg" role="group" aria-label="Show calories by">${[['d','Days'],['w','Weeks'],['m','Months']].map(([k,t])=>`<button data-cal="${k}" aria-pressed="${calTab===k}">${t}</button>`).join('')}</div></div>`
+  return `<div class="pcard full" id="calCard"><div class="calhead"><h2>Calories burned riding</h2><div class="seg" role="group" aria-label="Show calories by">${[['d','Days'],['w','Weeks'],['m','Months']].map(([k,t])=>`<button data-cal="${k}" aria-pressed="${calTab===k}">${t}</button>`).join('')}</div></div>`
    +`<div class="caltiles"><div><b>${since(dayAgo(0))}</b><span>today</span></div><div><b>${since(dayAgo(6))}</b><span>last 7 days</span></div><div><b>${since(+new Date(n.getFullYear(),n.getMonth(),1))}</b><span>this month</span></div><div><b>${since(+new Date(n.getFullYear(),0,1))}</b><span>this year</span></div></div>`
    +`<p class="calpick">${esc(b[p].name)}: ${b[p].v?cal(b[p].v)+' cal':'no rides'}</p><div class="calbars">${b.map((x,i)=>`<button data-bar="${i}" class="${i===p?'on':''}" aria-label="${esc(x.name)}, ${cal(x.v)} calories"><span class="col"><i style="height:${x.v?Math.max(3,x.v/mx*100).toFixed(1):0}%"></i></span><em>${esc(x.x)}</em></button>`).join('')}</div>`
    +(B.pref('sex_'+user)?'':`<button class="calset" data-do="you">Choose male or female for ${esc(U().name)} to make these more accurate</button>`)+`</div>`}
-const calDraw=()=>{$('#calCard').outerHTML=calCard();lensAll()};
+const calDraw=()=>{$('#calCard').outerHTML=calCard()};
 const byId=id=>USERS.find(u=>u.id===id)||USERS[0]||NOBODY, others=()=>USERS.filter(u=>u.id!==user), shortDay=t=>new Date(t).toLocaleDateString([], {month:'short',day:'numeric'});
 
 /* ---- weekly crown: furthest through your own goal, then most minutes ---- */
@@ -74,14 +74,9 @@ function leader(skip){if(B.pref('crown')!=='on')return '';const a=USERS.map(u=>{
 /* photo in a ring that fills toward that rider's weekly goal */
 function face(u,w,lead,cls){const f=Math.min(1,w.n/goalOf(u.id)),c=cheers(u.id);
   return `<div class="face ${cls||''}"><svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="35" class="rbg"/>${f?`<circle cx="38" cy="38" r="35" class="rfg" pathLength="100" stroke-dasharray="${(f*100).toFixed(1)} 100"/>`:''}</svg><img class="av" src="${u.photo}" alt="">${lead===u.id?CROWN:''}${c.length&&u.id!==user?`<span class="mail">${c[c.length-1].e}</span>`:''}</div>`}
-function weekCard(){const lead=leader();
-  const cols=Math.ceil(USERS.length/2);
-  return `<div class="card wk glass" data-do="week"${cols>1?` style="width:${44+cols*272}px"`:''}><button class="wkhead" data-do="week"><b>This week</b><span>Progress</span></button><div class="wkrows">${USERS.map(u=>{const w=week(u.id);
-    return `<button class="wkrow press" data-face="${u.id}">${face(u,w,lead)}<div class="wkt"><span>${esc(u.name)}</span><strong>${w.n?w.min+' min':'No rides yet'}</strong><span>${w.n?`${w.n} of ${goalOf(u.id)} rides, ${cal(w.kcal)} cal`:`Goal: ${goalOf(u.id)} rides`}</span></div></button>`}).join('')}${USERS.length<2?`<button class="wkrow press" data-do="addRider"><div class="face plus">+</div><div class="wkt"><strong>Add a rider</strong><span>Race and cheer each other</span></div></button>`:''}</div></div>`}
-
 /* ---- rider profile ---- */
 function profileSheet(id){if(id!==user)cheerTo=id;const u=byId(id),me=id===user,w=week(id),g=goalOf(id),st=streakOf(id),r=uRides(id),lead=leader(),days=new Set(r.map(x=>dkey(x.id)));
-  const recs=r.length?`<div class="pfrec">${REC.map(([k,label,fmt])=>{const b=bestRide(r,k);return `<button class="press" data-ride="${b.id}"><span>${label}</span><b>${fmt(+b[k]||0)}</b><em>${b[k]>0?shortDay(b.id):'No strap yet'}</em></button>`}).join('')}</div>`:`<p style="margin:22px 0 0">No rides yet. The first one sets every record.</p>`;
+  const recs=r.length?`<div class="pfrec">${REC.map(([k,label,fmt])=>{const b=bestRide(r,k);return `<button class="press" data-ride="${b.id}"><span>${label}</span><b>${fmt(+b[k]||0)}</b><em>${b[k]>0?shortDay(b.id):'No readings yet'}</em></button>`}).join('')}</div>`:`<p style="margin:22px 0 0">No rides yet. The first one sets every record.</p>`;
   sheet(`<div class="pf">${face(u,w,lead,'xl')}<div><h2>${esc(u.name)}</h2><p>${lead===id?'Wearing the crown this week':w.n>=g?'Weekly goal done':`${w.n} of ${g} rides this week`}</p><div class="dots">${Array.from({length:7},(_,k)=>{const t=dayAgo(6-k);return `<i class="${days.has(dkey(t))?'on':''}"><em>${new Date(t).toLocaleDateString([], {weekday:'narrow'})}</em></i>`}).join('')}</div></div></div>`
    +`<div class="caltiles pft"><div><b>${w.min}</b><span>min this week</span></div><div><b>${cal(w.kcal)}</b><span>cal this week</span></div><div><b>${st}</b><span>day streak</span></div><div><b>${r.length}</b><span>rides so far</span></div></div>${recs}`
    +`<div class="row">${me?`<button class="btn main" data-do="free">Start ride</button><button class="btn" data-do="race">Race a ride</button><button class="btn" data-do="you">Settings</button>`:`<button class="btn main" data-rideas="${id}">Ride as ${esc(u.name)}</button><button class="btn" data-do="cheer">Send a cheer</button>`}<button class="btn" data-do="close">Close</button></div>`,true)}
@@ -119,19 +114,17 @@ function raceSheet(){const rows=[U(),...others()].flatMap(u=>rivals(u.id).map(({
 let race=null,raceFor=0;
 const raceEnd=(o,g)=>o.m>=g.m?g.t-timeAt(track(o),g.m):null;   // seconds won by; null when the finish was not reached
 function raceTick(r){
-  if(raceFor!==r.id){raceFor=r.id;const id=B.pref('race_'+r.id);race=id?ghost(id):null;$('#ride').classList.toggle('racing',!!race);
-    if(race){$('#rrMe img').src=U().photo;$('#rrGh img').src=byId(race.user).photo;$('#rrGh span').textContent=race.user===user?shortDay(race.id):byId(race.user).name;lensAll()}}
+  if(raceFor!==r.id){raceFor=r.id;const id=B.pref('race_'+r.id);race=id?ghost(id):null}
   if(!race)return;
-  const mine=Math.min(1,r.m/race.m),gd=race.at[Math.min(race.t,r.t)-1]||0;
-  [['#rrMe',mine],['#rrGh',gd/race.m]].forEach(([s,p])=>{const e=$(s);e.style.left=(p*100).toFixed(2)+'%';e.classList.toggle('flip',p>.5)});
-  const q=$('#cue');if(!S.live||r.still||r.paused)return;
-  if(mine>=1){if(race.won==null){const f=J(B.trace());race.won=f?raceEnd(f,race)??0:0;beep(990);setTimeout(()=>beep(1320),180);if(race.won>0)burst(innerWidth/2,innerHeight*.45)}
-    q.children[0].textContent=race.won>0?`You won by ${secs(race.won)}`:race.won<0?`Finished ${secs(race.won)} behind`:'Dead heat';q.children[1].textContent='Keep riding or end it'}
-  else{const gap=timeAt(race.at,r.m)-r.t;q.children[0].textContent=Math.abs(gap)<1?'Neck and neck':`${secs(gap)} ${gap>0?'ahead':'behind'}`;q.children[1].textContent=`${((race.m-r.m)/1609.34).toFixed(1)} miles to the finish`}}
+  const gd=race.at[Math.min(race.t,r.t)-1]||0,f={headline:'',detail:'',field:[{name:race.user===user?shortDay(race.id):byId(race.user).name,gap:gd-r.m}]};
+  if(r.m>=race.m){if(race.won==null){const d=J(B.trace());race.won=d?raceEnd(d,race)??0:0;beep(990);setTimeout(()=>beep(1320),180);if(race.won>0)burst(innerWidth/2,innerHeight*.45)}
+    f.headline=race.won>0?`You won by ${secs(race.won)}`:race.won<0?`Finished ${secs(race.won)} behind`:'Dead heat';f.detail='Keep riding or end it'}
+  else{const gap=timeAt(race.at,r.m)-r.t;f.headline=Math.abs(gap)<1?'Neck and neck':`${secs(gap)} ${gap>0?'ahead':'behind'}`;f.detail=`${((race.m-r.m)/1609.34).toFixed(1)} miles to the finish`}
+  return f}
 
 /* ---- celebrations ---- */
 const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
-function burst(cx,cy){if(calm())return;const c=document.createElement('canvas');c.className='fx';document.body.append(c);const[x,w,h]=fit(c),t0=performance.now(),col=['#ff7d45','#ffc44d','#fff8f4','#ff4483','#35d6be'];
+function burst(cx,cy){if(calm())return;const c=document.createElement('canvas');c.className='fx';document.body.append(c);const[x,w,h]=fit(c),t0=performance.now(),col=['#ffb000','#f5862e','#171a19','#ff5440','#3d9bff'];
   const p=Array.from({length:110},(_,i)=>{const a=Math.random()*6.283,v=220+Math.random()*560;return{a:Math.cos(a)*v,b:Math.sin(a)*v-160,s:4+Math.random()*7,c:col[i%5],r:Math.random()*6}});
   (function f(n){const t=(n-t0)/1000;x.clearRect(0,0,w,h);if(t>2){c.remove();return}x.globalAlpha=Math.max(0,1-t/2);for(const q of p){const d=(1-Math.exp(-2.2*t))/2.2;x.save();x.translate(cx+q.a*d,cy+q.b*d+240*t*t);x.rotate(q.r+t*5);x.fillStyle=q.c;x.fillRect(-q.s/2,-q.s/3,q.s,q.s*.66);x.restore()}requestAnimationFrame(f)})(t0)}
 function rise(es){if(calm())return;const d=document.createElement('div');d.className='rise';d.innerHTML=Array.from({length:14},(_,i)=>`<i style="left:${4+i*6.8}%;animation-delay:${(i*37%14)*.09}s;font-size:${34+i*17%30}px">${esc(es[i%es.length])}</i>`).join('');document.body.append(d);setTimeout(()=>d.remove(),4600)}
@@ -143,22 +136,6 @@ function party(id){const u=byId(id),g=goalOf(id),from=(g-1)/g*100;endParty();
   const p=$('#party'),a=p.querySelector('.rfg');setTimeout(()=>a.setAttribute('stroke-dasharray','100 100'),350);
   setTimeout(()=>{if(!p.isConnected)return;p.classList.add('lit');const b=p.querySelector('.ppic').getBoundingClientRect();burst(b.left+b.width/2,b.top+b.height/2);beep(784);setTimeout(()=>beep(988),140);setTimeout(()=>beep(1319),280)},1350)}
 
-/* ---- glass that bends what is behind it ---- */
-let lensN=0;
-function lens(el){
-  const w=el.offsetWidth,h=el.offsetHeight;if(!w||el._l===w+'x'+h)return;el._l=w+'x'+h;
-  const r=Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius)*(getComputedStyle(el).borderTopLeftRadius.includes('%')?w/100:1),w/2,h/2),band=Math.min(r,w>300&&r>150?58:30);
-  const q=2,cw=Math.ceil(w/q),ch=Math.ceil(h/q),c=document.createElement('canvas');c.width=cw;c.height=ch;const x=c.getContext('2d'),d=x.createImageData(cw,ch);
-  for(let j=0;j<ch;j++)for(let i=0;i<cw;i++){
-    const px=(i+.5)*q-w/2,py=(j+.5)*q-h/2,ax=Math.abs(px)-(w/2-r),ay=Math.abs(py)-(h/2-r);let nx=0,ny=0,dist;
-    if(ax>0&&ay>0){const l=Math.hypot(ax,ay);dist=r-l;nx=ax/l;ny=ay/l}else if(ax>ay){dist=r-ax;nx=1}else{dist=r-ay;ny=1}
-    const t=Math.max(0,Math.min(1,1-dist/band)),k=t*t*(3-2*t)*t,o=(j*cw+i)*4;
-    d.data[o]=128-Math.sign(px)*nx*k*127;d.data[o+1]=128-Math.sign(py)*ny*k*127;d.data[o+2]=128;d.data[o+3]=255}
-  x.putImageData(d,0,0);const id='l'+(++lensN);
-  document.getElementById('lenses').insertAdjacentHTML('beforeend',`<filter id="${id}" x="0" y="0" width="${w}" height="${h}" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feImage href="${c.toDataURL()}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="${band*1.9}" xChannelSelector="R" yChannelSelector="G"/></filter>`);
-  el.style.setProperty('--lens',`url(#${id})`)}
-const lensAll=()=>requestAnimationFrame(()=>document.querySelectorAll('.screen.on .glass:not(.ride),#veil.on .glass').forEach(lens));
-
 /* ---- drawing ---- */
 function fit(c){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!==Math.round(w*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}const x=c.getContext('2d');x.setTransform(r,0,0,r,0,0);x.clearRect(0,0,w,h);return[x,w,h]}
 function profile(c,w){const[x,W0,H]=fit(c),T=len(w);let t=0;for(const[s,a,b]of w.s){const x0=t/T*W0,x1=(t+s)/T*W0-1.5,y=v=>H-Math.max(6,v/170*H);x.fillStyle=zc((a+b)/2,100);x.beginPath();x.moveTo(x0,H);x.lineTo(x0,y(a));x.lineTo(Math.max(x1,x0+1.5),y(b));x.lineTo(Math.max(x1,x0+1.5),H);x.fill();t+=s}}
@@ -169,27 +146,21 @@ function ridge(c,w,steps,f,full){
   for(const s of steps){x.beginPath();x.moveTo(X(t),H);x.lineTo(X(t),Y(s.a*f/100));x.lineTo(X(t+s.d),Y(s.b*f/100));x.lineTo(X(t+s.d),H);x.fillStyle=zc((s.a+s.b)/2*f/100,f);x.globalAlpha=.2;x.fill();t+=s.d}
   const n=w.length,bw=Math.max(1,n/Math.max(1,X(n)));x.globalAlpha=1;
   for(let i=0;i<n;i+=bw){const a=Math.floor(i),b=Math.min(n,Math.max(a+1,Math.floor(i+bw)));let s=0;for(let k=Math.max(0,a-2);k<b;k++)s+=w[k];s/=b-Math.max(0,a-2);x.fillStyle=zc(s,f);x.fillRect(X(a),Y(s),Math.max(X(b)-X(a)+.6,1),H)}
-  if(!full&&n){x.fillStyle='#fff';x.fillRect(X(n)-1,0,2,H)}}
+  if(!full&&n){x.fillStyle='#171a19';x.fillRect(X(n)-1,0,2,H)}}
 
 /* ---- screens ---- */
-function show(n){screen=n;window.PelotonOS&&PelotonOS.left(n);document.querySelectorAll('.screen').forEach(e=>e.classList.toggle('on',e.id===n));const day=n==='home'||n==='ride';$('#bgDay').classList.toggle('on',day);$('#bgNight').classList.toggle('on',!day);$('#bgShade').classList.toggle('on',n==='ride');sheet();endParty();if(n==='home')home();lensAll()}
-function sheet(h,wide,keep){window.PelotonOS&&PelotonOS.sheetChanged();if(!keep){clearInterval(photoWait);B.photoStop()}if(cheerOpen){B.setPref('cheer_'+cheerOpen,'');cheerOpen=''}const v=$('#veil');v.classList.toggle('on',!!h);v.classList.remove('up');v.innerHTML=h?`<div class="sheet glass${wide?' wide':''}"><div class="sheet-scroll">${h}</div></div>`:'';if(h)lensAll()}
-window.goHome=()=>show(S.ride?'ride':'home');
+function show(n){if(n==='home'&&S.ride)n='ride';screen=n;if(window.PelotonOS)PelotonOS.left(n);document.querySelectorAll('.screen').forEach(e=>e.classList.toggle('on',e.id===n));sheet();endParty();if(n==='home')home();else window.PelotonOS&&PelotonOS.chrome()}
+function sheet(h,wide,keep){window.PelotonOS&&PelotonOS.sheetChanged();if(!keep){clearInterval(photoWait);B.photoStop()}if(cheerOpen){B.setPref('cheer_'+cheerOpen,'');cheerOpen=''}const v=$('#veil');v.classList.toggle('on',!!h);v.classList.remove('up');v.innerHTML=h?`<div class="sheet${wide?' wide':''}"><div class="sheet-scroll">${h}</div></div>`:'';}
+window.goHome=()=>show('home');
 window.goBack=()=>{if($('#party'))endParty();else if($('#veil').classList.contains('on')){if(USERS.length)sheet()}else if(screen==='hist'||screen==='sum'||screen==='prog'||screen==='mod')show('home')};
 
-const ICON={hist:'<svg class="i" viewBox="0 0 24 24"><path d="M3 20h18M5 16l4-6 4 4 6-9"/></svg>',more:'<svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>',you:'<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c1.2-4 4-5.5 7.500-5.500s6.300 1.500 7.500 5.500"/></svg>',ride:'<svg class="i" viewBox="0 0 24 24"><circle cx="6.5" cy="16.5" r="3.1"/><circle cx="17.5" cy="16.5" r="3.1"/><path d="M6.5 16.5l4.6-8h3.9l2.5 8M9 8.5h4"/></svg>'};
 const NAMES={'org.schabi.newpipe':'YouTube','com.spop.poverlay':'Grupetto','com.peloton.activity':'Peloton','com.apple.atve.androidtv.appletv':'Apple TV','com.apple.atve.amazon.appletv':'Apple TV','com.amazon.amazonvideo.livingroom':'Prime Video','com.amazon.avod.thirdpartyclient':'Prime Video','com.google.android.apps.youtube.unplugged':'YouTube TV'},
 FIRST=['org.schabi.newpipe','com.apple.atve.androidtv.appletv','com.apple.atve.amazon.appletv','com.amazon.amazonvideo.livingroom','com.amazon.avod.thirdpartyclient','com.google.android.apps.youtube.unplugged','com.netflix.mediaclient','eu.virtualtraining.app','com.virtualtraining.rouvy','com.zwift.zwiftgame','com.spotify.music','org.mozilla.firefox'];
 const HIDE=/^com\.(onepeloton|qualcomm)\.|^com\.android\.(webview|soundrecorder)$/;
 const media=()=>apps.filter(a=>!/^(com\.android\.|com\.peloton|com\.spop|org\.codeaurora)/.test(a.pkg));
-const appBtn=a=>`<button class="app press" data-app="${esc(a.pkg)}"><img src="${a.icon}" alt=""><div>${esc(a.name)}</div></button>`, sys=(d,i,n)=>`<button class="app press" data-do="${d}"><span class="sys">${ICON[i]}</span><div>${n}</div></button>`;
+const appBtn=a=>`<button class="app press" data-app="${esc(a.pkg)}"><img src="${a.icon}" alt=""><div>${esc(a.name)}</div></button>`;
 
-function home(){
-  const r=uRides(user),wk=r.filter(x=>x.id>=dayAgo(6)),min=Math.round(wk.reduce((a,x)=>a+x.t,0)/60);
-  const line=wk.length?`Last 7 days: ${wk.length} ride${wk.length>1?'s':''}, ${min} min, ${cal(kcalOf(wk))} cal`:'Your rides are saved on this bike.';
-  $('#deck').innerHTML=`<div class="free glass"><div><b>Just ride</b><p>${line}</p></div><div class="gos"><button class="go press" data-do="free">Start</button><button class="go alt press" data-do="race">Race</button></div></div>`+weekCard()+(window.PelotonOS?PelotonOS.cards():'')+W.map((w,i)=>`<button class="card glass press" data-w="${i}"><b>${w.name}</b><span>${w.sub}</span><span>${len(w)/60|0} min</span><canvas></canvas></button>`).join('');
-  document.querySelectorAll('.card[data-w] canvas').forEach((c,i)=>profile(c,W[i]));
-  $('#dock').innerHTML=(apps.some(a=>a.pkg==='com.limelight')?'<button class="app press" data-do="ride"><img src="rouvy.png" onerror="this.onerror=null;this.src=\'rouvy.svg\'" alt=""><div>ROUVY</div></button>':'')+media().filter(a=>a.pkg!=='com.limelight').slice(0,5).map(appBtn).join('')+(window.PelotonOS?PelotonOS.tiles():'')+sys('hist','hist','Rides')+sys('more','more','All apps')+`<button class="app press" data-do="you"><img class="av" src="${U().photo}" alt=""><div>${esc(U().name)}</div></button>`}
+const home=()=>window.PelotonOS&&PelotonOS.home();
 
 function askFtp(then){let v=ftp||150;const draw=()=>{$('#fv').textContent=v+' W'};
   sheet(`<h2>Your FTP</h2><p>The most power you can hold for about an hour. It sets the targets and colors. Not sure? Start at 150 and take the FTP test later.</p><div class="step"><button class="round press" data-d="-5" aria-label="Lower">−</button><b id="fv"></b><button class="round press" data-d="5" aria-label="Higher">+</button></div><div class="row"><button class="btn" data-do="close">Cancel</button><button class="btn main" id="fs">Save</button></div>`);
@@ -197,29 +168,31 @@ function askFtp(then){let v=ftp||150;const draw=()=>{$('#fv').textContent=v+' W'
 function askHrMax(){let v=hrMax||190;const draw=()=>{$('#hv').textContent=v+' bpm'};
   sheet(`<h2>Max heart rate</h2><p>Your highest heart rate — it sets the heart-rate zones and their colors. A rough guess is 220 minus your age; nudge it to your real peak once you've seen it on a hard ride.</p><div class="step"><button class="round press" data-d="-1" aria-label="Lower">\u2212</button><b id="hv"></b><button class="round press" data-d="1" aria-label="Higher">+</button></div><div class="row"><button class="btn" data-do="close">Cancel</button><button class="btn main" id="hs">Save</button></div>`);
   draw();document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{v=Math.max(120,Math.min(220,v+ +b.dataset.d));draw()});$('#hs').onclick=()=>{hrMax=v;B.setPref('hrmax_'+user,''+v);sheet()}}
-function you(){let lb=Math.round(kg*2.2046);
+function riders(){
   const pick=USERS.map(u=>`<button class="who press${u.id===user?' on':''}" data-user="${u.id}"><img class="av" src="${u.photo}" alt=""><span>${esc(u.name)}</span></button>`).join('')+(USERS.length<MAXR?`<button class="who add press" data-do="addRider"><div class="face plus">+</div><span>Add</span></button>`:'');
+  sheet(`<h2>Who is riding?</h2><div class="who-row">${pick}</div><div class="row"><button class="btn" data-do="photo">Photo</button><button class="btn" data-do="rename">Name</button><button class="btn" data-do="removeRider">Remove</button></div><div class="row"><button class="btn" data-do="crown">Weekly crown: ${B.pref('crown')==='on'?'on':'off'}</button><button class="btn main" data-do="close">Done</button></div>`)}
+function you(){let lb=Math.round(kg*2.2046);
   const fitBlk=`<div class="fit-row">${FIT.map(([k,label,scale])=>{const v=fitv(k,scale);return `<div class="fit"><span>${label}</span><div class="fitstep"><button class="round sm press" data-fit="${k}" data-fd="-1" aria-label="Lower ${label}">\u2212</button><b id="fit_${k}">${v==null?'\u2014':v}</b><button class="round sm press" data-fit="${k}" data-fd="1" aria-label="Raise ${label}">+</button></div></div>`}).join('')}</div>`;
-  sheet(`<h2>Riders</h2><p>Tap a photo to switch rider — each of you keeps your own rides, FTP, weight and bike fit.</p><div class="who-row">${pick}</div><h2 style="font-size:28px">${esc(U().name)}</h2><p>Weight is used for calories and distance.</p><div class="step"><button class="round press" data-d="-1" aria-label="Lower">−</button><b id="kv">${lb} lb</b><button class="round press" data-d="1" aria-label="Higher">+</button></div><div class="sexrow"><span>Calorie formula</span><div class="seg" role="group" aria-label="Calorie formula">${[['m','Male'],['f','Female']].map(([k,t])=>`<button data-sex="${k}" aria-pressed="${B.pref('sex_'+user)===k}">${t}</button>`).join('')}</div></div><div class="fit-sec"><h2 style="font-size:24px">Bike fit</h2><p style="margin:8px 0 2px">${esc(U().name)}'s settings — match the bike's dials to these when you get on.</p>${fitBlk}</div><div class="row"><button class="btn" data-do="ftp">FTP: ${ftp?ftp+' W':'not set'}</button><button class="btn" data-do="hrmax">Max HR: ${hrMax} bpm</button><button class="btn" data-do="settings">Tablet settings</button></div><div class="row"><button class="btn" data-do="photo">Photo</button><button class="btn" data-do="rename">Name</button><button class="btn" data-do="removeRider">Remove</button></div><div class="row"><button class="btn" data-do="hrdev">Heart rate device</button><button class="btn" data-do="crown">Weekly crown: ${B.pref('crown')==='on'?'on':'off'}</button></div><div class="row"><button class="btn" data-do="trainer">Wi-Fi trainer: ${S.trainerOn?'on':'off'}</button><button class="btn main" data-do="close">Done</button></div><p style="margin:18px 0 0;font-size:16px">${window.PelotonOS?PelotonOS.backupLine():''}</p>`);
+  sheet(`<h2>${esc(U().name)}'s settings</h2><div class="step"><button class="round press" data-d="-1" aria-label="Lower">\u2212</button><b id="kv">${lb} lb</b><button class="round press" data-d="1" aria-label="Higher">+</button></div><div class="sexrow"><span>Calorie formula</span><div class="seg" role="group" aria-label="Calorie formula">${[['m','Male'],['f','Female']].map(([k,t])=>`<button data-sex="${k}" aria-pressed="${B.pref('sex_'+user)===k}">${t}</button>`).join('')}</div></div><h2 class="sub">Bike fit</h2><p style="margin:2px 0 0">Set the bike's dials to these when you get on.</p>${fitBlk}<div class="row"><button class="btn" data-do="ftp">FTP: ${ftp?ftp+' W':'not set'}</button><button class="btn" data-do="hrmax">Max HR: ${hrMax} bpm</button></div><div class="row"><button class="btn" data-do="hrdev">Heart rate device</button><button class="btn" data-do="trainer">Wi-Fi trainer: ${S.trainerOn?'on':'off'}</button></div><div class="row"><button class="btn" data-do="settings">Tablet settings</button><button class="btn main" data-do="close">Done</button></div><p style="margin:18px 0 0;font-size:16px">${window.PelotonOS?PelotonOS.backupLine():''}</p>`);
   document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{lb=Math.max(70,Math.min(400,lb+ +b.dataset.d));kg=lb/2.2046;B.setPref('kg_'+user,''+kg);pushDefaults();$('#kv').textContent=lb+' lb'});
   document.querySelectorAll('[data-fit]').forEach(b=>b.onclick=()=>{const k=b.dataset.fit,F=FIT.find(f=>f[0]===k),scale=F[2],cur=fitv(k,scale);let v;if(cur==null)v=F[3];else{let i=Math.max(0,Math.min(scale.length-1,scale.indexOf(cur)+(+b.dataset.fd)));v=scale[i]}B.setPref(k+'_'+user,v);document.getElementById('fit_'+k).textContent=v})}
 
 /* ---- riders: add, rename, photo from a phone, remove ---- */
 function nameSheet(u){const first=!USERS.length;
-  sheet(`<h2>${u?'Change name':first?'Who rides this bike?':'Add a rider'}</h2><p>${first?'Start with your own name. You can add everyone else after.':'Each rider keeps their own rides, goals and settings.'}</p><input id="nm" class="field" maxlength="14" autocomplete="off" autocapitalize="words" aria-label="Rider name" value="${u?esc(u.name):''}"><div class="row">${first?'':'<button class="btn" data-do="you">Cancel</button>'}<button class="btn main" id="nmS">Save</button></div>`);
+  sheet(`<h2>${u?'Change name':first?'Who rides this bike?':'Add a rider'}</h2><p>${first?'Start with your own name. You can add everyone else after.':'Each rider keeps their own rides, goals and settings.'}</p><input id="nm" class="field" maxlength="14" autocomplete="off" autocapitalize="words" aria-label="Rider name" value="${u?esc(u.name):''}"><div class="row">${first?'':'<button class="btn" data-do="riders">Cancel</button>'}<button class="btn main" id="nmS">Save</button></div>`);
   $('#veil').classList.add('up');const f=$('#nm');f.focus();
   const go=()=>{const n=f.value.trim();if(!n){f.focus();return}f.blur();
-    if(u){u.name=n;saveRiders();loadPhoto(u);home();return you()}
+    if(u){u.name=n;saveRiders();loadPhoto(u);home();return riders()}
     const r={id:'r'+Date.now(),name:n,file:''};USERS.push(r);saveRiders();loadPhoto(r);switchUser(r.id);photoSheet(true)};
   $('#nmS').onclick=go;f.onkeydown=e=>{if(e.key==='Enter')go()}}
 function photoSheet(fresh){const u=U(),had=B.photo(u.id);sheet();const url=B.photoStart(u.id);
   sheet(`<h2>${esc(u.name)}'s photo</h2>`+(url?`<div class="snap"><canvas id="qr" aria-label="Code to scan with a phone"></canvas><div><p>Point your phone's camera at this code and pick a picture.</p><p>Or type this address on your phone:<br><b>${url.replace('http://','')}</b></p><p>The phone has to be on the same Wi-Fi as the bike.</p></div></div>`:'<p>The bike is not on Wi-Fi. Connect it in Tablet settings, then try again.</p>')
    +`<div class="row">${!fresh&&(had||u.file)?'<button class="btn" data-do="photoClear">Remove photo</button>':''}<button class="btn main" data-do="photoDone">${fresh===true?'Skip for now':'Done'}</button></div>`,false,true);
   if(!url)return;drawQr($('#qr'),url);
-  photoWait=setInterval(()=>{const p=B.photo(u.id);if(p&&p!==had){loadPhoto(u);home();sheet(`<div class="cheerpop"><img class="av" src="${u.photo}" alt=""><h2>Looking good, ${esc(u.name)}</h2></div><div class="row"><button class="btn main" data-do="you">Done</button></div>`)}},700)}
-function removeSheet(){const n=uRides(user).length;if(USERS.length<2)return sheet('<h2>This is the only rider</h2><p>Add someone else first, then you can remove this one.</p><div class="row"><button class="btn main" data-do="you">Back</button></div>');
-  sheet(`<h2>Remove ${esc(U().name)}?</h2><p>${n?`This also deletes ${n} saved ride${n>1?'s':''}. `:''}This cannot be undone.</p><div class="row"><button class="btn" data-do="you">Keep</button><button class="btn main" data-do="removeYes">Remove</button></div>`)}
-function removeRider(){if(USERS.length<2||S.ride)return sheet();uRides(user).forEach(x=>{B.remove(''+x.id);B.setPref('race_'+x.id,'')});B.photoRemove(user);USERS=USERS.filter(u=>u.id!==user);saveRiders();USERS.forEach(loadPhoto);switchUser(USERS[0].id);you()}
+  photoWait=setInterval(()=>{const p=B.photo(u.id);if(p&&p!==had){loadPhoto(u);home();sheet(`<div class="cheerpop"><img class="av" src="${u.photo}" alt=""><h2>Looking good, ${esc(u.name)}</h2></div><div class="row"><button class="btn main" data-do="riders">Done</button></div>`)}},700)}
+function removeSheet(){const n=uRides(user).length;if(USERS.length<2)return sheet('<h2>This is the only rider</h2><p>Add someone else first, then you can remove this one.</p><div class="row"><button class="btn main" data-do="riders">Back</button></div>');
+  sheet(`<h2>Remove ${esc(U().name)}?</h2><p>${n?`This also deletes ${n} saved ride${n>1?'s':''}. `:''}This cannot be undone.</p><div class="row"><button class="btn" data-do="riders">Keep</button><button class="btn main" data-do="removeYes">Remove</button></div>`)}
+function removeRider(){if(USERS.length<2||S.ride)return sheet();uRides(user).forEach(x=>{B.remove(''+x.id);B.setPref('race_'+x.id,'')});B.photoRemove(user);USERS=USERS.filter(u=>u.id!==user);saveRiders();USERS.forEach(loadPhoto);switchUser(USERS[0].id);riders()}
 /* ROUVY runs on a computer and streams here through Moonlight */
 function openRouvy(){const c=SETUP.computer||{};if(!B.stream(c.name||'',c.uuid||''))sheet('<h2>Moonlight is not installed yet</h2><p>ROUVY runs on your computer and shows up here through the free Moonlight app. Ask your AI to do the ROUVY step.</p><div class="row"><button class="btn main" data-do="close">Close</button></div>')}
 
@@ -251,54 +224,42 @@ function startWith(o,rid){
 
 function summary(o,fresh){
   const w=W.find(x=>x.name===o.name&&x.test);let test='';
-  if(fresh&&w&&o.w.length>=w.test[0]+w.test[1]){const p=o.w.slice(w.test[0],w.test[0]+w.test[1]),v=Math.round(p.reduce((a,b)=>a+b,0)/p.length*.95);test=`<button class="btn main" style="flex:none;width:300px" data-ftp="${v}">Set my FTP to ${v} W</button>`}
+  if(fresh&&w&&o.w.length>=w.test[0]+w.test[1]){const p=o.w.slice(w.test[0],w.test[0]+w.test[1]),v=Math.round(p.reduce((a,b)=>a+b,0)/p.length*.95);test=`<button class="btn main" data-ftp="${v}">Set my FTP to ${v} W</button>`}
   const su=byId(o.user);
   const chips=[],best=fresh?prNow(o).map(b=>b.toLowerCase().replace('best ','')):[],g=B.pref('race_'+o.id)&&ghost(B.pref('race_'+o.id));
   if(g){const v=raceEnd(o,g),n=ghostName(g,o.user);chips.push(v==null?`${((g.m-o.m)/1609.34).toFixed(1)} miles short of ${n}`:Math.abs(v)<.5?`Tied ${n}`:v>0?`Beat ${n} by ${secs(v)}`:`${secs(v)} behind ${n}`)}
   if(window.PelotonOS)chips.push(...PelotonOS.result(o));
   if(fresh&&leader()===su.id&&leader(o.id)!==su.id)chips.push('Took the crown');
   if(best.length>2)chips.push(`${best.length} new bests: ${best.join(', ')}`);else best.forEach(b=>chips.push('New best: '+b));
-  const hrCells=o.maxHr>0?`<div><b style="color:${hzc(Math.round(o.avgHr),hrMax)}">${Math.round(o.avgHr)}</b><span>avg bpm</span></div><div><b style="color:${hzc(o.maxHr,hrMax)}">${o.maxHr}</b><span>peak bpm</span></div>`:'';
-  $('#sum').innerHTML=`<canvas></canvas><div class="sumtop"><img class="av" src="${su.photo}" alt=""><div><h1>${esc(o.name)}</h1><p style="color:var(--soft);font-size:19px;margin-top:4px">${esc(su.name)} \u00b7 ${new Date(o.id).toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}</p></div></div>${chips.length?`<div class="prs">${chips.map(p=>`<span class="pr">${p}</span>`).join('')}</div>`:''}<div class="big4"><div><b>${mmss(o.t)}</b><span>time</span></div><div><b>${cal(o.kcal)}</b><span>calories</span></div><div><b>${Math.round(o.kj)}</b><span>kJ</span></div><div><b>${Math.round(o.avgW)}</b><span>avg watts</span></div><div><b>${o.maxW}</b><span>peak watts</span></div>${hrCells}<div><b>${Math.round(o.avgC)}</b><span>avg cadence</span></div><div><b>${(o.m/1609.34).toFixed(1)}</b><span>miles</span></div></div><p class="calnote">${cal(o.kcal-o.restKcal)} calories came from the ride and ${cal(o.restKcal)} is what your body uses at rest. Worked out from your watts, weight and time.</p><div class="row" style="width:760px">${test}<button class="btn" style="flex:none;width:200px" data-do="home">Done</button>${!fresh&&o.t>=180&&o.m>0?`<button class="btn" style="flex:none;width:200px" data-race="${o.id}">Race this ride</button>`:''}<button class="btn" style="flex:none;width:200px" data-del="${o.id}">Delete ride</button></div>`;
+  const hrCells=o.maxHr>0?`<div><b><i class="dot" style="background:${hzc(Math.round(o.avgHr),hrMax)}"></i>${Math.round(o.avgHr)}</b><span>avg bpm</span></div><div><b><i class="dot" style="background:${hzc(o.maxHr,hrMax)}"></i>${o.maxHr}</b><span>peak bpm</span></div>`:'';
+  $('#sum').innerHTML=`<div class="sumtop"><img class="av" src="${su.photo}" alt=""><div><h1>${esc(o.name)}</h1><p>${esc(su.name)} \u00b7 ${new Date(o.id).toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}</p></div></div>${chips.length?`<div class="prs">${chips.map(p=>`<span class="pr">${p}</span>`).join('')}</div>`:''}<div class="big4"><div><b>${mmss(o.t)}</b><span>time</span></div><div><b>${cal(o.kcal)}</b><span>calories</span></div><div><b>${Math.round(o.kj)}</b><span>kJ</span></div><div><b>${Math.round(o.avgW)}</b><span>avg watts</span></div><div><b>${o.maxW}</b><span>peak watts</span></div>${hrCells}<div><b>${Math.round(o.avgC)}</b><span>avg cadence</span></div><div><b>${(o.m/1609.34).toFixed(1)}</b><span>miles</span></div></div><canvas></canvas><p class="calnote">${cal(o.kcal-o.restKcal)} calories came from the ride and ${cal(o.restKcal)} is what your body uses at rest. Worked out from your watts, weight and time.</p><div class="row">${test}<button class="btn main" data-do="home">Done</button>${!fresh&&o.t>=180&&o.m>0?`<button class="btn" data-race="${o.id}">Race this ride</button>`:''}<button class="btn" data-del="${o.id}">Delete ride</button></div>`;
   show('sum');ridge($('#sum canvas'),o.w,o.steps||[],o.ftp,true);if(fresh&&goalHit(o))party(su.id)}
-function hist(){const r=(J(B.rides())||[]).filter(x=>x.user===user);$('#hist').innerHTML=`<div class="top"><h1>${esc(U().name)}'s rides</h1><button class="pill glass press" data-do="home">Home</button></div>`+(r.length?r.map(o=>`<button class="ride glass press" data-ride="${o.id}"><div><b>${esc(o.name)}</b><span>${new Date(o.id).toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})}</span></div><div>${mmss(o.t)}<span>time</span></div><div>${cal(o.kcal)}<span>calories</span></div><div>${Math.round(o.kj)}<span>kJ</span></div><div>${Math.round(o.avgW)}<span>avg watts</span></div></button>`).join(''):'<p style="font-size:21px;color:var(--soft);margin-top:24px">No rides yet. Ride for at least a minute and it shows up here.</p>');show('hist')}
+function hist(){const r=(J(B.rides())||[]).filter(x=>x.user===user);$('#hist').innerHTML=`<div class="top"><h1>${esc(U().name)}'s rides</h1><button class="btn" style="flex:none;padding:0 24px" data-do="week">Progress and records</button></div>`+(r.length?r.map(o=>`<button class="ride press" data-ride="${o.id}"><div><b>${esc(o.name)}</b><span>${new Date(o.id).toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})}</span></div><div>${mmss(o.t)}<span>time</span></div><div>${cal(o.kcal)}<span>calories</span></div><div>${Math.round(o.kj)}<span>kJ</span></div><div>${Math.round(o.avgW)}<span>avg watts</span></div></button>`).join(''):'<p style="font-size:21px;color:var(--soft);margin-top:24px">No rides yet. Ride for at least a minute and it shows up here.</p>');show('hist')}
 
-function prog(){const w=week(user),g=goalOf(user),st=streakOf(user),frac=Math.min(1,g?w.n/g:0),C=276.5;
-  const o=others(),lead=leader(),vs=USERS.map(u=>({u,w:week(u.id)})),mx=Math.max(1,...vs.map(v=>v.w.min));
+function prog(){const w=week(user),g=goalOf(user),st=streakOf(user);
+  const lead=leader(),vs=USERS.map(u=>({u,w:week(u.id)})),mx=Math.max(1,...vs.map(v=>v.w.min));
   const r=uRides(user),recRows=r.length?REC.map(([k,label,fmt])=>{const b=bestRide(r,k);return `<div class="rec"><span>${label}</span><b>${fmt(+b[k]||0)}</b><em>${new Date(b.id).toLocaleDateString([], {month:'short',day:'numeric'})}</em></div>`}).join(''):'<p style="color:var(--soft);font-size:19px">Finish a ride and your records show up here.</p>';
-  $('#prog').innerHTML=`<div class="top"><h1>Progress</h1><button class="pill glass press" data-do="home">Home</button></div><div class="pwrap">`+calCard()
-   +`<div class="pcard glass"><div class="pgoal"><div class="ring big"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="rbg"/><circle cx="50" cy="50" r="44" class="rfg" stroke-dasharray="${(frac*C).toFixed(1)} ${C}"/></svg><div class="rc"><b>${w.n}</b><span>of ${g}</span></div></div><div class="pgt"><h2 style="font-size:28px">This week</h2><p style="margin:6px 0 0">${w.n} of ${g} rides \u00b7 ${st?st+'-day streak':'no streak yet'}</p></div><div class="gset"><span>Weekly goal</span><div><button class="round sm press" data-goal="-1" aria-label="Lower goal">\u2212</button><b>${g}</b><button class="round sm press" data-goal="1" aria-label="Raise goal">+</button></div></div></div></div>`
-   +`<div class="pcard glass"><h2 style="font-size:24px">This week \u2014 ${o.length>1?'everyone':o.length?'you vs '+esc(o[0].name):'you'}</h2><div class="vslist">${vs.map(v=>`<button class="vsrow press" data-face="${v.u.id}">${face(v.u,v.w,lead)}<div class="vsb"><div class="vshead"><b>${esc(v.u.name)}</b><span>${v.w.min} min \u00b7 ${v.w.n} ride${v.w.n===1?'':'s'} \u00b7 ${cal(v.w.kcal)} cal</span></div><div class="bar"><i style="width:${(v.w.min/mx*100)|0}%"></i></div></div></button>`).join('')}</div></div>`
-   +`<div class="pcard glass"><h2 style="font-size:24px">${esc(U().name)}'s records</h2><div class="recs">${recRows}</div></div></div>`;
+  $('#prog').innerHTML=`<div class="top"><h1>${esc(U().name)}'s progress</h1><button class="btn" style="flex:none;padding:0 24px" data-do="hist">All rides</button></div><div class="pwrap">`+calCard()
+   +`<div class="pcard"><h2>Last 7 days</h2><div class="vslist">${vs.map(v=>`<button class="vsrow press" data-face="${v.u.id}">${face(v.u,v.w,lead)}<div class="vsb"><div class="vshead"><b>${esc(v.u.name)}</b><span>${v.w.n} ride${v.w.n===1?'':'s'}, ${v.w.min} min, ${cal(v.w.kcal)} cal</span></div><div class="bar"><i style="width:${(v.w.min/mx*100)|0}%"></i></div></div></button>`).join('')}</div></div>`
+   +`<div class="pcard"><div class="pgoal"><div class="pgt"><h2>Weekly goal</h2><p>${w.n} of ${g} done</p></div><div class="gset"><button class="round sm press" data-goal="-1" aria-label="Lower goal">\u2212</button><b>${g}</b><button class="round sm press" data-goal="1" aria-label="Raise goal">+</button></div></div><p class="note">${st?`${st} day${st>1?'s':''} in a row`:'No streak right now'}</p></div>`
+   +`<div class="pcard full"><h2>Records</h2><div class="recs">${recRows}</div></div></div>`;
   show('prog')}
 
 /* ---- live data ---- */
 let ac;function beep(f){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.18,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.25);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.26)}catch(e){}}
 let resumed=false;
 function poll(){
-  S=J(B.state())||{live:false};window.PelotonOS&&PelotonOS.data(S);const r=S.ride,l=$('#link');
-  l.classList.toggle('ok',S.live);l.lastElementChild.textContent=S.live?(S.c?`${S.c} rpm, ${S.w} watts`:S.app?'Connected to ROUVY':'Bike connected'):'Looking for the bike';
-  const hp=$('#hrlink'),hbpm=S.hr||0,hron=S.hrOn!==false;hp.classList.toggle('ok',hbpm>0);hp.classList.toggle('on',hron&&!!S.hrDev);hp.setAttribute('aria-checked',hron);hp.children[1].textContent=!S.hrDev?'Link heart rate':!hron?'Heart rate off':hbpm>0?`${hbpm} bpm`:'Looking for '+esc(U().name)+'\u2019s heart rate';
+  const had=!!S.ride;S=J(B.state())||{live:false};const r=S.ride;
+  if(window.PelotonOS){if(had!==!!r)PelotonOS.chrome();PelotonOS.data(S)}
   if(r&&!resumed&&screen==='home'){const f=J(B.trace());if(f){trace=f.w;plan=f.steps;show('ride')}}
   resumed=!!r;if(!r||screen!=='ride')return;
   if(r.t>trace.length+1){const f=J(B.trace());if(f){trace=f.w;plan=f.steps}}
-  const st=r.step,arc=v=>Math.min(1,v/((ftp||267)*1.5))*744.5;
-  $('#rTitle').textContent=r.name+(r.paused?', paused':'');$('#rTime').textContent=mmss(r.planned?Math.max(0,r.planned-r.t):r.t);
-  $('#dC').textContent=S.live?S.c:'–';$('#dW').textContent=S.live?S.w:'–';$('#dR').textContent=S.live?S.r:'–';
-  const c=zc(S.w,r.ftp);$('#arc').setAttribute('stroke',c);$('#arc').setAttribute('stroke-dasharray',`${Math.max(.1,arc(S.w))} 993`);const z=zone(S.w,r.ftp);$('#lW').textContent=r.ftp?`watts, ${ZN[z<0?6:z].toLowerCase()}`:'watts';
-  const a=$('#arcT');if(st){const lo=arc(st.target*.95),hi=arc(st.target*1.05);a.setAttribute('stroke-dasharray',`0 ${lo} ${hi-lo} 993`)}else a.setAttribute('stroke-dasharray','0 993');
-  $('#lC').textContent=st&&st.rpm?`cadence, aim for ${st.rpm}`:'cadence';
-  const q=$('#cue');if(!S.live){q.children[0].textContent='Waiting for the bike sensors';q.children[1].textContent=''}else if(r.still&&!r.paused){q.children[0].textContent='Pedal to start the clock';q.children[1].textContent=st?`${st.cue}, ${st.target} watts`:''}
-  else if(st){q.children[0].textContent=`${st.cue}: hold ${st.target} watts`;q.children[1].textContent=mmss(st.left)+' left'}else{q.children[0].textContent=r.planned?'Workout done. Ride on or end it.':'';q.children[1].textContent=''}
-  $('#fK').textContent=Math.round(r.kj);$('#fA').textContent=Math.round(r.avgW);$('#fMi').textContent=(r.m/1609.34).toFixed(1);$('#fMph').textContent=Math.round(S.mph||0);
-  raceTick(r);window.PelotonOS&&PelotonOS.draw(r);
-  const hb=S.hr||0,fh=$('#fHr');fh.textContent=hb||'\u2013';fh.style.color=hb?hzc(hb,hrMax):'';fh.nextElementSibling.textContent=hb?`bpm \u00b7 ${HZN[hzone(hb,hrMax)]}`:'heart rate';
-  $('#pauseBtn').textContent=r.paused?'Resume':'Pause';
-  if(r.t!==lastT){while(trace.length<r.t)trace.push(r.last);lastT=r.t;ridge($('#trace'),trace,plan,r.ftp);if(st&&!r.paused){if(st.left<=3)beep(660);if(st.i!==lastStep&&lastStep>=0)beep(990);lastStep=st.i}}}
+  window.PelotonOS&&PelotonOS.draw(S,raceTick(r));
+  if(r.t!==lastT){const st=r.step;while(trace.length<r.t)trace.push(r.last);lastT=r.t;if($('#trace').clientWidth)ridge($('#trace'),trace,plan,r.ftp);if(st&&!r.paused){if(st.left<=3)beep(660);if(st.i!==lastStep&&lastStep>=0)beep(990);lastStep=st.i}}}
 
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-do],[data-w],[data-app],[data-ride],[data-del],[data-ftp],[data-user],[data-goal],[data-cal],[data-bar],[data-sex],[data-face],[data-race],[data-rideas],[data-cheer]');if(!t){if(e.target.id==='veil'&&USERS.length)sheet();return}const d=t.dataset;
-  if(d.user){const same=d.user===user;switchUser(d.user);return !same&&showCheers()||you()}
+  if(d.user){const same=d.user===user;switchUser(d.user);return same?sheet():showCheers()||sheet()}
   if(d.face)return profileSheet(d.face);
   if(d.rideas){switchUser(d.rideas);return showCheers()||start()}
   if(d.cheer)return sendCheer(d.cheer);
@@ -312,14 +273,14 @@ document.addEventListener('click',e=>{
   if(d.del)return sheet(`<h2>Delete this ride?</h2><p>This cannot be undone.</p><div class="row"><button class="btn" data-do="close">Keep it</button><button class="btn main" data-do="del" data-id="${d.del}">Delete</button></div>`);
   if(d.ftp){ftp=+d.ftp;B.setPref('ftp_'+user,d.ftp);pushDefaults();t.textContent='FTP saved';return}
   if(d.goal){const g=Math.max(1,Math.min(14,goalOf(user)+ +d.goal));B.setPref('goal_'+user,''+g);return prog()}
-  ({trainer:()=>{B.trainer(!S.trainerOn);poll();t.textContent='Wi-Fi trainer: '+(S.trainerOn?'on':'off')},free:()=>start(),hr:()=>{if(!S.hrDev)return PelotonOS.heart();B.hr(S.hrOn===false);poll()},hrdev:()=>PelotonOS.heart(),crown:()=>{B.setPref('crown',B.pref('crown')==='on'?'':'on');home();you()},ride:openRouvy,addRider:()=>nameSheet(),rename:()=>nameSheet(U()),photo:photoSheet,photoDone:you,photoClear:()=>{B.photoRemove(user);U().file='';saveRiders();loadPhoto(U());home();you()},removeRider:removeSheet,removeYes:removeRider,close:()=>sheet(),home:()=>show('home'),hist,you,week:()=>{calPick=-1;prog()},ftp:()=>askFtp(),hrmax:()=>askHrMax(),settings:()=>B.settings(),race:raceSheet,cheer:cheerSheet,party:endParty,del:()=>{B.remove(d.id);B.setPref('race_'+d.id,'');hist()},
-    more:()=>sheet(`<h2>All apps</h2><p>Your numbers float on top of whatever you open.</p><div class="grid">${apps.map(appBtn).join('')}</div>`),
+  ({trainer:()=>{B.trainer(!S.trainerOn);poll();t.textContent='Wi-Fi trainer: '+(S.trainerOn?'on':'off')},free:()=>start(),link:()=>sheet(`<h2>${S.live?'Bike connected':'Looking for the bike'}</h2><p>${S.live?'Pedals and resistance are coming through.':esc(S.error||'No answer from the bike yet.')}</p><div class="row"><button class="btn" data-do="settings">Tablet settings</button><button class="btn main" data-do="close">Close</button></div>`),hr:()=>PelotonOS.heart(),hrdev:()=>PelotonOS.heart(),crown:()=>{B.setPref('crown',B.pref('crown')==='on'?'':'on');home();riders()},rouvy:openRouvy,addRider:()=>nameSheet(),rename:()=>nameSheet(U()),photo:photoSheet,photoDone:riders,riders,photoClear:()=>{B.photoRemove(user);U().file='';saveRiders();loadPhoto(U());home();riders()},removeRider:removeSheet,removeYes:removeRider,close:()=>sheet(),home:()=>show('home'),hist,you,week:()=>{calPick=-1;prog()},ftp:()=>askFtp(),hrmax:()=>askHrMax(),settings:()=>B.settings(),race:raceSheet,cheer:cheerSheet,party:endParty,del:()=>{B.remove(d.id);B.setPref('race_'+d.id,'');hist()},
+    more:()=>sheet(`<h2>All apps</h2><p>Your numbers float on top of whatever you open.</p><div class="grid">${PelotonOS.tiles()}${apps.some(a=>a.pkg==='com.limelight')?'<button class="app press" data-do="rouvy"><img src="rouvy.png" alt=""><div>ROUVY</div></button>':''}${apps.map(appBtn).join('')}</div>`),
     watch:()=>sheet(`<h2>Watch something</h2><p>The ride keeps recording. Your numbers float on top. Tap the house on the bar to come back.</p><div class="grid">${media().map(appBtn).join('')}</div>`),
     pause:()=>{B.toggle();poll()},
     end:()=>sheet('<h2>End this ride?</h2><p>Rides shorter than a minute are not saved.</p><div class="row"><button class="btn" data-do="close">Keep riding</button><button class="btn main" data-do="finish">End ride</button></div>'),
     finish:()=>{const id=B.end();S={};resumed=false;const o=id!=='0'&&J(B.ride(id));o?summary(o,true):show('home')}})[d.do]?.()});
 
-function clock(){const n=new Date();$('#clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(/\s?[AP]M/i,'');$('#date').textContent=n.toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})}
+function clock(){const n=new Date();$('#clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(/\s?[AP]M/i,'');$('#date').textContent=n.toLocaleDateString([], {weekday:'short'})+' '+n.getDate()}
 function loadApps(show){apps=(J(B.apps())||[]).filter(a=>!HIDE.test(a.pkg)).map(a=>({...a,name:NAMES[a.pkg]||a.name}));apps.sort((a,b)=>{const p=x=>{const i=FIRST.indexOf(x.pkg);return i<0?99:i};return p(a)-p(b)||a.name.localeCompare(b.name)});if(show&&screen==='home')home()}
 loadApps();
 pushDefaults();clock();setInterval(clock,5000);show('home');setInterval(poll,200);poll();if(!USERS.length)nameSheet();else if(screen==='home')showCheers();

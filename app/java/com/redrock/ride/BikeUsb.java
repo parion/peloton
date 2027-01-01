@@ -45,6 +45,11 @@ final class BikeUsb {
 
     /** Ask for a resistance level. ResLimiter caps it and moves there in small steps. */
     void setResistance(int level) { limiter.request(level); }
+    /** The + and - buttons: one level per tap, and only while the bike answers. */
+    void nudge(int by) { if (live() && motor) limiter.nudge(by > 0 ? 1 : -1, SystemClock.elapsedRealtime(), resistance); }
+    int wanted() { return live() && motor ? limiter.wanted() : -1; }
+    /** False on the original Bike, whose knob is not motorised. */
+    volatile boolean motor;
 
     private final BroadcastReceiver perm = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { /* retried in loop via hasPermission */ }
@@ -69,17 +74,19 @@ final class BikeUsb {
         while (running) {
             UsbDevice dev = find();
             if (dev == null && BikeSerial.present(ctx)) {             // the original Bike: readings only, the knob is manual
-                error = "";
+                error = ""; motor = false;
                 try { new BikeSerial(ctx).run(() -> running, (w, c, r) -> { watts = w; rpm = c; resistance = knob = r; at = SystemClock.elapsedRealtime(); limiter.cancel(); listener.onReading(w, c, r); }); }
                 catch (Exception e) { error = "Bike link dropped, reconnecting"; Log.w("RedRock", "serial " + e.getMessage()); SystemClock.sleep(1000); }
                 continue;
             }
             if (dev == null && simulating()) {
                 double t = SystemClock.elapsedRealtime() / 1000.0; error = "";
-                watts = (float) (150 + 40 * Math.sin(t / 7)); rpm = (int) (85 + 5 * Math.sin(t / 5)); resistance = knob = 42; at = SystemClock.elapsedRealtime();
+                watts = (float) (150 + 40 * Math.sin(t / 7)); rpm = (int) (85 + 5 * Math.sin(t / 5)); at = SystemClock.elapsedRealtime();
+                if (!motor) { motor = true; limiter.cancel(); resistance = 42; }
+                int pr = limiter.next(at, resistance); if (pr >= 0) resistance = pr; knob = resistance;   // a pretend motor, so the buttons can be tried
                 listener.onReading(watts, rpm, resistance); SystemClock.sleep(90); continue;
             }
-            if (dev == null) { error = "Bike controller not found"; SystemClock.sleep(1500); continue; }
+            if (dev == null) { motor = false; error = "Bike controller not found"; SystemClock.sleep(1500); continue; }
             if (!um.hasPermission(dev)) {
                 if (SystemClock.elapsedRealtime() - askedAt > 4000) {
                     askedAt = SystemClock.elapsedRealtime();
@@ -110,7 +117,7 @@ final class BikeUsb {
             c.bulkTransfer(out, packet(0x0026), 4, TIMEOUT);          // identify: open a session
             byte[] id = frame(c, in, acc, len, H_IDENTIFY);
             Log.i("RedRock", "identified bike, fw " + (id[24] & 255) + "." + (id[26] & 255));
-            error = "";
+            error = ""; motor = true;
             while (running && um.hasPermission(dev)) {
                 c.bulkTransfer(out, packet(0x5259), 4, TIMEOUT);     // poll for a status frame
                 byte[] f = frame(c, in, acc, len, H_STATUS);

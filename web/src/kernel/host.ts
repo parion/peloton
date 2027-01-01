@@ -1,6 +1,9 @@
 import type { Api, Frame, LiveState, Module, RideDoc } from './types.ts';
 import { Runner } from './runner.ts';
 import { bike, el, esc, json, legacy, type Since } from './legacy.ts';
+import { chrome, live } from '../shell/chrome.ts';
+import { home, moduleIcon } from '../shell/home.ts';
+import { drawRide, park } from '../shell/ride.ts';
 
 /** Registers modules, gives each one only what it asked for, and runs the session of the ride in progress. */
 const modules = new Map<string, Module>();
@@ -27,11 +30,11 @@ export function register(m: Module): void {
   modules.set(m.id, m);
 }
 
-const svg = (m: Module) => `<svg class="i" viewBox="0 0 24 24">${m.icon ?? '<circle cx="12" cy="12" r="8"/>'}</svg>`;
+const all = () => [...modules.values()], refresh = () => chrome(legacy.screen(), !!legacy.state().ride, all(), open?.id ?? '');
 function close(): void { const m = open; if (!m) return; open = null; guard(m, 'close', () => m.close?.()); el('#modBody').innerHTML = ''; }
 function launch(id: string): void {
   const m = modules.get(id); if (!m) return;
-  close(); legacy.show('mod'); el('#modTitle').textContent = m.name; open = m;
+  close(); legacy.show('mod'); el('#modTitle').textContent = m.name; open = m; refresh();
   guard(m, 'open', () => m.open(el('#modBody'), apiFor(m)));
 }
 
@@ -68,25 +71,8 @@ function tick(): void {
   if (f.sound && f.sound.id !== run.sound) { run.sound = f.sound.id; const [a, b] = { good: [784, 1175], bad: [440, 330], mark: [660, 660] }[f.sound.kind] as [number, number]; legacy.beep(a); setTimeout(() => legacy.beep(b), 160); }
 }
 
-/** After every refresh of the ride screen. */
-function draw(ride: { still: boolean; paused: boolean } | undefined): void {
-  catchUp();
-  const f = ride && current(), on = !!f?.field?.length;
-  el('#ride').classList.toggle('packed', on); if (!f) return;
-  if (f.left !== undefined) { const s = Math.max(0, f.left); el('#rTime').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
-  if (legacy.state().live && !ride!.still && !ride!.paused) { const q = el('#cue'); q.children[0]!.textContent = f.headline; q.children[1]!.textContent = f.detail; }
-  if (!on) return;
-  const box = el('#field'), riders = f.field!.filter(r => !r.out).sort((a, b) => b.gap - a.gap), near = riders.map(r => Math.abs(r.gap)).sort((a, b) => a - b);
-  const reach = Math.max(40, Math.min(600, (near[Math.min(4, near.length - 1)] ?? 40) * 1.15)), seen = new Set<Element>();
-  riders.forEach((r, i) => {
-    let e = [...box.children].find(x => (x as HTMLElement).dataset.name === r.name) as HTMLElement | undefined;
-    if (!e) { e = document.createElement('div'); e.className = 'fr'; e.dataset.name = r.name; e.innerHTML = '<i></i><b></b><span></span>'; e.children[1]!.textContent = r.name; box.append(e); }
-    seen.add(e); const p = Math.max(-1, Math.min(1, r.gap / reach));
-    e.style.left = `${50 + p * 43}%`; e.classList.toggle('low', i % 2 === 1); e.classList.toggle('far', Math.abs(r.gap) > reach);
-    e.children[2]!.textContent = `${r.gap >= 0 ? '+' : '\u2212'}${Math.round(Math.abs(r.gap))} m`;
-  });
-  for (const e of [...box.children]) if (e.classList.contains('fr') && !seen.has(e)) e.remove();
-}
+/** After every refresh of the ride screen. race: what a race against one saved ride wants to show. */
+function draw(state: LiveState, race: Frame | undefined): void { catchUp(); drawRide(state, current() ?? race); }
 
 /** Lines for the summary of a session ride, worked out again from the saved samples. */
 function result(o: RideDoc): string[] {
@@ -98,15 +84,15 @@ function result(o: RideDoc): string[] {
 /* ---- heart-rate device ---- */
 let search = 0;
 function heart(): void {
-  legacy.sheet(`<h2>${esc(legacy.rider().name)}'s heart rate</h2><p>Strap: wet it and put it on. Pixel Watch: swipe down, tap Connected Fitness, then Connect. Then tap it here.</p><div id="hrList"></div><div class="row">${legacy.state().hrDev ? '<button class="btn" data-os="unlink">Unlink</button>' : ''}<button class="btn main" data-do="close">Close</button></div>`);
-  bike.hr(true); bike.hrSearch(true);
+  legacy.sheet(`<h2>${esc(legacy.rider().name)}'s heart rate</h2><p>Strap: wet it and put it on. Pixel Watch: swipe down, tap Connected Fitness, then Connect. Then tap it here.</p><div id="hrList"></div><div class="row">${legacy.state().hrDev ? `<button class="btn" data-os="unlink">Unlink</button>${legacy.state().hrOn === false ? '<button class="btn" data-os="hron">Turn on</button>' : '<button class="btn" data-os="hroff">Turn off</button>'}` : ''}<button class="btn main" data-do="close">Close</button></div>`);
+  bike.hrSearch(true);
   const list = () => {
     const d = (json<{ addr: string; name: string; rssi: number }[]>(bike.hrFound()) ?? []).sort((a, b) => b.rssi - a.rssi), box = document.querySelector('#hrList');
     if (box) box.innerHTML = d.map(x => `<button class="rv press" data-os="link" data-dev="${esc(x.addr + '|' + x.name)}"><div><b>${esc(x.name)}</b><span>${x.rssi > -65 ? 'Close by' : 'Farther away'}</span></div></button>`).join('') || '<p>Looking\u2026</p>';
   };
   list(); search = window.setInterval(list, 1000);
 }
-const link = (v: string) => { bike.setPref('hrdev_' + legacy.rider().id, v); legacy.sheet(); };
+const link = (v: string) => { bike.hr(true); bike.setPref('hrdev_' + legacy.rider().id, v); legacy.sheet(); };
 
 function backupLine(): string {
   const b = json<{ on: boolean; at: number; error: string; pending: number }>(bike.backup());
@@ -117,14 +103,14 @@ function backupLine(): string {
 
 document.addEventListener('click', e => {
   const t = (e.target as Element).closest<HTMLElement>('[data-mod],[data-os]'); if (!t) return;
-  if (t.dataset.mod) launch(t.dataset.mod); else if (t.dataset.os === 'link') link(t.dataset.dev!); else if (t.dataset.os === 'unlink') link('');
+  if (t.dataset.mod) launch(t.dataset.mod); else if (t.dataset.os === 'link') link(t.dataset.dev!); else if (t.dataset.os === 'unlink') link(''); else if (t.dataset.os === 'hroff') { bike.hr(false); legacy.sheet(); } else if (t.dataset.os === 'hron') { bike.hr(true); legacy.sheet(); }
 });
 
 export const os = {
   tick, draw, result, heart, backupLine,
-  cards: () => [...modules.values()].filter(m => m.session).map(m => `<button class="card glass press" data-mod="${m.id}"><b>${esc(m.name)}</b><span>${esc(m.tagline ?? '')}</span><span class="modicon">${svg(m)}</span></button>`).join(''),
-  tiles: () => [...modules.values()].filter(m => !m.session).map(m => `<button class="app press" data-mod="${m.id}"><span class="sys">${svg(m)}</span><div>${esc(m.name)}</div></button>`).join(''),
-  left: (screen: string) => { if (screen !== 'mod') close(); },
+  home: () => { home(all()); refresh(); }, chrome: refresh,
+  tiles: () => all().filter(m => !legacy.state().ride || !m.session).map(m => `<button class="app press" data-mod="${m.id}"><span class="sys">${moduleIcon(m)}</span><div>${esc(m.name)}</div></button>`).join(''),
+  left: (screen: string) => { if (screen !== 'mod') close(); if (screen !== 'ride') park(); },
   sheetChanged: () => { if (search) { clearInterval(search); search = 0; bike.hrSearch(false); } },
-  data: (s: LiveState) => { const m = open; if (m?.data) guard(m, 'data', () => m.data!(s)); },
+  data: (s: LiveState) => { live(s); const m = open; if (m?.data) guard(m, 'data', () => m.data!(s)); },
 };

@@ -2,18 +2,28 @@
 import type { LiveState, RideSummary, Rider } from './types.ts';
 import type { Columns } from './runner.ts';
 
+/** s: [seconds, % of FTP at the start, % at the end, cadence, cue] */
+export interface Workout { test?: [number, number]; name: string; sub: string; s: [number, number, number, number, string][] }
+
 interface Bike {
   state(): string; ride(id: string): string; pref(k: string): string; setPref(k: string, v: string): void;
   since(n: number): string; session(): string; hud(value: string, label: string): void;
-  hr(on: boolean): void; hrSearch(on: boolean): void; hrFound(): string; backup(): string;
+  hr(on: boolean): void; hrSearch(on: boolean): void; hrFound(): string; backup(): string; nudge(by: number): void;
 }
 declare global { interface Window { Bike: Bike; PelotonOS: unknown } }
-declare const S: LiveState & { hrOn?: boolean; hrDev?: boolean };
+declare const S: LiveState;
+declare const USERS: { id: string; name: string }[], W: Workout[], HZN: string[], ZN: string[];
 declare const user: string, ftp: number, kg: number, hrMax: number, screen: string;
-declare function U(): { name: string };
+declare function U(): { name: string; photo: string };
+declare function week(user: string): { n: number; min: number };
+declare function goalOf(user: string): number;
+declare function media(): object[];
+declare function appBtn(app: object): string;
+declare function profile(c: HTMLCanvasElement, w: Workout): void;
+declare function zone(w: number, ftp: number): number;
+declare function hzone(bpm: number, max: number): number;
 declare function uRides(user: string): RideSummary[];
 declare function show(screen: string): void;
-declare function home(): void;
 declare function sheet(html?: string): void;
 declare function beep(hz: number): void;
 declare function startWith(ride: object): void;
@@ -24,6 +34,9 @@ export const esc = (s: unknown) => String(s).replace(/[&<>"]/g, c => ({ '&': '&a
 export const el = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 export const legacy = {
   state: () => S, screen: () => screen, rider: (): Rider => ({ id: user, name: U().name, ftp, kg, hrMax }), rides: () => uRides(user),
-  show: (s: string) => show(s), home: () => home(), sheet: (h?: string) => sheet(h), beep: (hz: number) => beep(hz), startWith: (o: object) => startWith(o),
+  show: (s: string) => show(s), sheet: (h?: string) => sheet(h), beep: (hz: number) => beep(hz), startWith: (o: object) => startWith(o), esc,
+  riders: () => USERS, photo: () => U().photo, week: (u: string) => week(u), goal: (u: string) => goalOf(u), workouts: () => W, profile: (c: HTMLCanvasElement, w: Workout) => profile(c, w),
+  mediaTiles: () => media().map(appBtn).join('') || '<p class="note">No video apps yet.</p>',
+  heartZone: (b: number) => HZN[hzone(b, hrMax)] ?? 'bpm', powerZone: (w: number, f: number) => { const z = zone(w, f); return (ZN[z < 0 ? 6 : z] ?? '').toLowerCase(); },
 };
 export type Since = Columns & { id: number };

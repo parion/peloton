@@ -1,0 +1,19 @@
+/** Switchback icons: 24 x 24, drawn with lines. index.html has copies of the ones it needs before any script runs. */
+const SHAPES = {
+  home: '<path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z"/>',
+  rides: '<path d="M3 18l5-7 4 4 8-10"/><path d="M15 5h5v5"/>',
+  play: '<rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M10 9.2v5.6l4.8-2.800z"/>',
+  apps: '<rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M8 12h.01M12 12h.01M16 12h.01" stroke-width="2.6"/>',
+  heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.200 4.200 0 0 1 12 7.5 4.200 4.200 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
+  up: '<path d="M5 15l7-6 7 6"/>',
+  down: '<path d="M5 9l7 6 7-6"/>',
+  gear: '<path d="M4 7h7M17 7h3M4 17h3M13 17h7"/><circle cx="14" cy="7" r="2.8"/><circle cx="10" cy="17" r="2.8"/>',
+  bike: '<circle cx="6" cy="16" r="3.8"/><circle cx="18" cy="16" r="3.8"/><path d="M6 16l4-7h6l2 7M10 9l3 7h-7M9 6.5h2.5M16 9l-.8-3H18"/>',
+  pause: '<path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="3"/>',
+  go: '<path d="M8 5l11 7-11 7z" fill="currentColor"/>',
+  flag: '<path d="M6 21V4h11l-2.5 4L17 12H6"/>',
+  mount: '<path d="M2.5 19l6.5-11 4 6.5 2.5-3.500 6 8z"/>',
+};
+export type Icon = keyof typeof SHAPES;
+export const line = (shape: string) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${shape}</svg>`;
+export const icon = (name: Icon) => line(SHAPES[name]);

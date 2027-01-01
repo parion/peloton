@@ -15,6 +15,15 @@ final class ResLimiter {
     /** Ask for a level. Negative means "no request" and is ignored. */
     synchronized void request(int level) { if (level >= 0) target = Math.min(MAX, level); }
 
+    /** Move by a few levels from where the motor is going, or from where it is now. For the + and - buttons. */
+    synchronized void nudge(int by, long now, int current) {
+        int from = target >= 0 ? target : sent >= 0 && now - at < FRESH_MS ? sent : current;
+        request(Math.max(0, from + by));
+    }
+
+    /** The level it is heading for, or -1 when there is no request. */
+    synchronized int wanted() { return target; }
+
     /** Forget any request, for example after the bike link dropped. */
     synchronized void cancel() { target = -1; sent = -1; }
 
