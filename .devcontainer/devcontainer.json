@@ -7,6 +7,16 @@
   // No USB devices, no host network and no privileged mode. The bike is still reachable through an adb server
   // running on the host, at host.docker.internal:5037.
   "runArgs": ["--platform=linux/amd64", "--security-opt=label=disable", "--cap-drop=NET_RAW"],
+  // Settings, sign-ins, sessions and Paseo's worktrees live in Docker volumes, so a rebuild keeps them.
+  // They are outside the project folder because they hold credentials. Deleting the volumes deletes them.
+  "mounts": [
+    "source=${localWorkspaceFolderBasename}-claude,target=/home/vscode/.claude,type=volume",
+    "source=${localWorkspaceFolderBasename}-paseo,target=/home/vscode/.paseo,type=volume"
+  ],
+  // Without this, Claude Code keeps .claude.json next to the volume instead of in it.
+  "containerEnv": { "CLAUDE_CONFIG_DIR": "/home/vscode/.claude" },
+  // Nothing from before a start is still running, but Paseo can take its old lock for a live daemon and refuse to start.
+  "postStartCommand": "rm -f /home/vscode/.paseo/paseo.pid",
   "forwardPorts": [8000],
   "portsAttributes": { "8000": { "label": "Bike simulator" } },
   "customizations": { "vscode": { "extensions": ["redhat.java", "anthropic.claude-code"] } }

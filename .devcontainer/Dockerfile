@@ -39,3 +39,6 @@ RUN bash /tmp/libs/test-libs.sh; chmod -R a+rX "$TEST_LIBS"; rm -r /tmp/libs
 ARG CLAUDE_CODE=2.1.358
 ARG PASEO=0.23.2
 RUN set -eux; npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE}" "@getpaseo/cli@${PASEO}"; npm cache clean --force; claude --version; paseo --version
+
+# devcontainer.json mounts volumes here. A new volume copies the folder's owner; without this it would belong to root.
+RUN install -d -o vscode -g vscode -m 700 /home/vscode/.claude /home/vscode/.paseo
