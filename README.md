@@ -20,7 +20,7 @@ Without VS Code: `scripts/dev.sh scripts/build.sh` runs the same in the containe
 | `scripts/pair-companion.sh` | connects the bike to the companion, once |
 | `scripts/restore-peloton.sh` | switches Peloton's own software back on and restarts the bike |
 
-The container has no USB access, so it cannot reach the bike.
+The container has no USB access and no `adb`, but it can still reach the bike: while an adb server is running on the host, anything in the container can talk to it at `host.docker.internal:5037` (seen on a Mac with OrbStack). That includes installing apps and changing the resistance. `adb kill-server` on the host cuts this off until adb starts again.
 
 **Back up `signing.ks`.** It is not in git. Without it you cannot update the app on the bike without deleting riders and rides.
 
