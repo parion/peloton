@@ -14,7 +14,7 @@ import java.lang.reflect.Field;
 /**
  * The app on a pretend tablet whose clock only moves when a test says so. Robolectric moves the clock on whenever a thread
  * sleeps, so the threads that read the bike and feed the trainer would race through hours: they are not started (NoBike, NoTrainer),
- * and tests give the readings themselves.
+ * and tests give the readings themselves. BikeLinkTest does run the bike's thread, in step with PretendUsb.
  */
 final class App {
     static final String RIDER = "{\"name\":\"Free ride\",\"user\":\"r1\",\"kg\":80,\"ftp\":200}";
@@ -30,8 +30,10 @@ final class App {
 
     /** Pedals for some seconds, at 150 watts. */
     void pedal(int seconds) throws Exception {
-        for (int i = 0; i < seconds; i++) { service.ride.reading(150, 85, 40); wait(1); disk().submit(() -> { }).get(); }   // the thread that saves keeps up, like on the bike
+        for (int i = 0; i < seconds; i++) { service.ride.reading(150, 85, 40); wait(1); saved(); }   // the thread that saves keeps up, like on the bike
     }
+    /** Waits until everything handed to the thread that saves is on disk. */
+    void saved() throws Exception { disk().submit(() -> { }).get(); }
     static void wait(int seconds) { ShadowLooper.idleMainLooper(seconds, java.util.concurrent.TimeUnit.SECONDS); }
     static void idle() { ShadowLooper.idleMainLooper(); }
 

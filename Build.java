@@ -17,7 +17,8 @@ public class Build {
         for (Path p : List.of(bt, jar)) if (!Files.exists(p)) { System.err.println("Missing " + p); System.exit(1); }
         String java = Path.of(System.getProperty("java.home"), "bin").toString() + File.separator, exe = WIN ? ".exe" : "";
         if (a.length > 1 && a[0].equals("replay")) { replay(java, exe, a[1]); return; }
-        if (a.length > 0 && a[0].equals("android")) { android(bt, jar, java, exe, a.length > 1 ? a[1] : ""); return; }
+        if (a.length > 0 && a[0].equals("android")) { android(bt, jar, java, exe, a.length > 1 ? a[1] : "", false); return; }
+        if (a.length > 0 && a[0].equals("debug")) { android(bt, jar, java, exe, a.length > 1 ? a[1] : "", true); return; }
         if (Files.exists(out)) try (Stream<Path> w = Files.walk(out)) { for (Path p : w.sorted(Comparator.reverseOrder()).toList()) Files.delete(p); }
         Files.createDirectories(out.resolve("classes"));
         if (a.length > 0 && a[0].equals("test")) { test(java, exe); return; }
@@ -77,8 +78,9 @@ public class Build {
         } finally { try (Stream<Path> w = Files.walk(to)) { for (Path p : w.sorted(Comparator.reverseOrder()).toList()) Files.delete(p); } }
     }
 
-    /** Runs test/android on the computer, in Robolectric's copy of Android 10. Leaves build/ alone:  java Build.java android [StoreTest] */
-    static void android(Path bt, Path jar, String java, String exe, String only) throws Exception {
+    /** Runs test/android on the computer, in Robolectric's copy of Android 10. Leaves build/ alone:  java Build.java android [StoreTest]
+     *  With debug in place of android it waits for a debugger on port 5005 first. */
+    static void android(Path bt, Path jar, String java, String exe, String only, boolean debug) throws Exception {
         Path libs = Path.of(Optional.ofNullable(System.getenv("TEST_LIBS")).orElse(System.getProperty("user.home") + "/.cache/switchback/test-libs")), to = Files.createTempDirectory("android-test");
         if (!Files.exists(libs.resolve("done.txt"))) { System.err.println("Run .devcontainer/test-libs.sh first."); System.exit(1); }
         Runtime.getRuntime().addShutdownHook(new Thread(() -> { try (Stream<Path> w = Files.walk(to)) { for (Path p : w.sorted(Comparator.reverseOrder()).toList()) Files.delete(p); } catch (IOException ignored) { } }));
@@ -86,10 +88,14 @@ public class Build {
         run(bt.resolve("aapt2" + exe), "link", "-I", jar, "--manifest", "app/AndroidManifest.xml", "-A", "app/assets", "-o", to.resolve("app.apk"));
         Path conf = Files.createDirectories(to.resolve("classes/com/android/tools")).resolve("test_config.properties");
         Files.writeString(conf, "android_merged_manifest=" + Path.of("app/AndroidManifest.xml").toAbsolutePath() + "\nandroid_resource_apk=" + to.resolve("app.apk") + "\nandroid_merged_assets=" + Path.of("app/assets").toAbsolutePath() + "\nandroid_custom_package=com.redrock.ride\n");
-        List<Object> javac = new ArrayList<>(List.of(java + "javac" + exe, "-nowarn", "-Xlint:-options", "-proc:none", "-encoding", "UTF-8", "--release", "11", "-classpath", jar + File.pathSeparator + cp, "-d", to.resolve("classes")));
-        javac.addAll(sources("app/java")); javac.addAll(sources("test/android")); run(javac.toArray());
+        List<Object> javac = new ArrayList<>(List.of(java + "javac" + exe, "-g", "-nowarn", "-Xlint:-options", "-proc:none", "-encoding", "UTF-8", "--release", "11", "-classpath", jar + File.pathSeparator + cp, "-d", to.resolve("classes")));
+        javac.addAll(sources("app/java")); javac.addAll(sources("test/android")); javac.add("test/Replay.java"); run(javac.toArray());
         List<Object> test = new ArrayList<>(List.of(java + "java" + exe, "-Xmx1g", "-Djava.io.tmpdir=" + Files.createDirectories(to.resolve("tmp")), "-Drobolectric.offline=true", "-Drobolectric.dependency.dir=" + libs));
         for (String p : List.of("java.lang", "java.lang.reflect", "java.util", "java.io", "java.net", "java.nio", "java.text")) test.add("--add-opens=java.base/" + p + "=ALL-UNNAMED");
+        if (debug) {
+            test.add("-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:5005");
+            System.out.println("Waiting for a debugger. In another terminal: jdb -attach 127.0.0.1:5005 -sourcepath app/java" + File.pathSeparator + "test/android" + File.pathSeparator + "test");
+        }
         test.addAll(List.of("-cp", to.resolve("classes") + File.pathSeparator + cp + File.pathSeparator + jar, "org.junit.runner.JUnitCore"));
         for (Path p : sources("test/android")) { String n = p.getFileName().toString(); if (n.endsWith("Test.java") && n.startsWith(only)) test.add("com.redrock.ride." + n.replace(".java", "")); }
         run(test.toArray());

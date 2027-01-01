@@ -9,7 +9,8 @@ Switchback: an Android home screen and ride-session system for the Peloton Bike+
 | Everything: types, tests, bundle, APK | `scripts/build.sh` | container |
 | Types / web tests / bundle | `npm --prefix web run check` / `test` / `bundle` | container |
 | Resistance limiter and USB protocol tests | `java Build.java test` (wipes `build/`) | container |
-| Database, crash recovery and service tests on pretend Android | `java Build.java android [StoreTest]`, after `.devcontainer/test-libs.sh` | container |
+| Database, crash recovery, service and USB link tests on pretend Android | `java Build.java android [StoreTest]`, after `.devcontainer/test-libs.sh` | container |
+| The same, stopped for breakpoints | `java Build.java debug [BikeLinkTest]`, then `jdb -attach 127.0.0.1:5005 -sourcepath app/java:test/android:test` in another terminal: `stop in com.redrock.ride.BikeUsb.read`, `run` | container |
 | Screen tests in Chromium, needs the bundle | `npm --prefix web run screens` | container |
 | A recording from the bike as a table | `java Build.java replay test/captures/NAME.txt` | container |
 | Companion tests | `python3 companion/test_server.py` | container |
@@ -24,7 +25,7 @@ There is no Gradle: `Build.java` calls aapt2, javac, d8 and apksigner itself. `s
 - `app/java/com/redrock/ride`: the core. `RideService` owns the ride, sensors and floating bar, and takes adb commands. `MainActivity` hosts the WebView and the `window.Bike` bridge. `BikeUsb` opens the Bike+ controller, `BikeWire` is the protocol on it (plain Java, tested), `BikeTape` records it, `BikeSerial` to the original Bike. `ResLimiter` guards the motor. `Store` is SQLite.
 - `web/src`: TypeScript, bundled to `web/dist/os.js`. `kernel` runs sessions, `modules` are features, `shell` is the screens.
 - `app/assets`: HTML, CSS and the older `app.js`. Move code out of it rather than adding to it; `kernel/legacy.ts` is the boundary.
-- `test`: Java tests without Android. `Replay` plays recordings from the bike back as if it were the controller; every `.txt` in `test/captures` is tested. `scripts/mask_tape.py` takes the serial numbers out, so never commit a tape that skipped it. `web/screens`: the real screens in Chromium. `test/android`: the database and `RideService` on Robolectric, an Android 10 that runs in Java. Its libraries are listed with checksums in `.devcontainer/test-libs.txt`, are for tests only and never go into the apps.
+- `test`: Java tests without Android. `Replay` plays recordings from the bike back as if it were the controller; every `.txt` in `test/captures` is tested. `scripts/mask_tape.py` takes the serial numbers out, so never commit a tape that skipped it. `web/screens`: the real screens in Chromium. `test/android`: the database and `RideService` on Robolectric, an Android 10 that runs in Java. `BikeLinkTest` runs the real `BikeUsb` and `RideService` on a recording, in step with `PretendUsb`; the recording does not react to the motor. Its libraries are listed with checksums in `.devcontainer/test-libs.txt`, are for tests only and never go into the apps.
 - `sim`: pretend bike for the browser. `companion`: ride backup server, Python standard library only.
 
 ## Rules
