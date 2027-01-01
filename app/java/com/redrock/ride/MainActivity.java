@@ -1,0 +1,128 @@
+package com.redrock.ride;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.util.Base64;
+import android.util.Log;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+
+public class MainActivity extends Activity {
+    private WebView web;
+    private final PhotoDrop drop = new PhotoDrop(this);
+    static volatile MainActivity live;
+    /** An app was installed or removed: refresh the dock. */
+    private final BroadcastReceiver apps = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { if (web != null) web.evaluateJavascript("window.loadApps&&loadApps(true)", null); }
+    };
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        live = this;
+        startForegroundService(new Intent(this, RideService.class));
+        // Android 10 returns no BLE scan results without location permission, so the on-bike
+        // heart-rate strap won't connect. Ask once; on grant, re-arm the strap scan immediately.
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{ Manifest.permission.ACCESS_FINE_LOCATION }, 7);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        web = new WebView(this);
+        web.setBackgroundColor(0xFF140D12);
+        WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setTextZoom(100);
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onConsoleMessage(ConsoleMessage m) { Log.i("RedRock", "js:" + m.lineNumber() + " " + m.message()); return true; }
+        });
+        web.addJavascriptInterface(new Bridge(), "Bike");
+        setContentView(web);
+        IntentFilter f = new IntentFilter(Intent.ACTION_PACKAGE_ADDED); f.addAction(Intent.ACTION_PACKAGE_REMOVED); f.addDataScheme("package");
+        registerReceiver(apps, f);
+        web.loadUrl("file:///android_asset/index.html");
+    }
+    @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        if (req == 7 && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) {   // re-arm the strap scan now that scanning is allowed
+            boolean on = getSharedPreferences("cfg", MODE_PRIVATE).getBoolean("hr_on", true);
+            try { startService(new Intent(this, RideService.class).putExtra("hr_on", on ? 1 : 0)); } catch (Exception e) { Log.w("RedRock", "hr re-arm", e); }
+        }
+    }
+    @Override protected void onStart() { super.onStart(); hud(false); web.onResume(); RideService s = RideService.live; if (s != null) setKeepAwake(s.isAwake()); }
+    @Override protected void onStop() { super.onStop(); drop.stop(); web.onPause(); hud(true); }
+    @Override protected void onDestroy() { unregisterReceiver(apps); if (live == this) live = null; super.onDestroy(); }
+    void setKeepAwake(boolean on) { runOnUiThread(() -> { if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (i.hasCategory(Intent.CATEGORY_HOME)) web.evaluateJavascript("window.goHome&&goHome()", null); }
+    @Override public void onBackPressed() { web.evaluateJavascript("window.goBack&&goBack()", null); }
+    @Override public void onWindowFocusChanged(boolean f) {
+        super.onWindowFocusChanged(f);
+        if (f) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+    private static void hud(boolean on) { RideService s = RideService.live; if (s != null) s.showHud(on); }
+
+    final class Bridge {
+        @JavascriptInterface public String state() { RideService s = RideService.live; return s == null ? "{\"live\":false}" : s.state(); }
+        @JavascriptInterface public void defaults(String json) { RideService s = RideService.live; if (s != null) s.setDefaults(json); }
+        @JavascriptInterface public boolean begin(String json) { try { RideService.live.begin(json); return true; } catch (Exception e) { Log.e("RedRock", "begin", e); return false; } }
+        @JavascriptInterface public void hr(boolean on) { RideService s = RideService.live; if (s != null) s.setHr(on); }
+        @JavascriptInterface public void toggle() { RideService s = RideService.live; if (s != null) s.toggle(); }
+        @JavascriptInterface public String end() { RideService s = RideService.live; return String.valueOf(s == null ? 0 : s.end()); }
+        @JavascriptInterface public String trace() { try { return RideService.live.ride.full().toString(); } catch (Exception e) { return "null"; } }
+        @JavascriptInterface public String rides() { return new Store(MainActivity.this).list().toString(); }
+        @JavascriptInterface public String ride(String id) { try { return new Store(MainActivity.this).read(Long.parseLong(id)); } catch (Exception e) { return "null"; } }
+        @JavascriptInterface public void remove(String id) { new Store(MainActivity.this).delete(Long.parseLong(id)); }
+        @JavascriptInterface public String pref(String k) { return getSharedPreferences("p", 0).getString(k, ""); }
+        @JavascriptInterface public void setPref(String k, String v) { getSharedPreferences("p", 0).edit().putString(k, v).apply(); }
+        @JavascriptInterface public void settings() { startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        @JavascriptInterface public boolean open(String pkg) {
+            Intent i = getPackageManager().getLaunchIntentForPackage(pkg); if (i == null) return false;
+            try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; } catch (Exception e) { Log.w("RedRock", e); return false; }
+        }
+        /** ROUVY tile: opens the Moonlight stream of the computer named in setup.js, or just Moonlight when none is set. False = Moonlight is not installed. */
+        @JavascriptInterface public boolean stream(String name, String uuid) {
+            if (uuid.isEmpty()) {                          // set over the cable with --es pc_name and --es pc_uuid
+                android.content.SharedPreferences c = getSharedPreferences("cfg", MODE_PRIVATE);
+                name = c.getString("pc_name", ""); uuid = c.getString("pc_uuid", "");
+            }
+            if (!uuid.isEmpty()) try {
+                startActivity(new Intent(Intent.ACTION_VIEW).setClassName("com.limelight", "com.limelight.ShortcutTrampoline").putExtra("Name", name).putExtra("UUID", uuid).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return true;
+            } catch (Exception e) { Log.w("RedRock", "stream", e); }
+            return open("com.limelight");
+        }
+        /** Rider photos: "" when that rider has none. */
+        @JavascriptInterface public String photo(String id) { return drop.read(id); }
+        /** Opens a page on the home network where a phone can send this rider's photo. Returns its address, or "" without Wi-Fi. */
+        @JavascriptInterface public String photoStart(String id) { return drop.start(id); }
+        @JavascriptInterface public void photoStop() { drop.stop(); }
+        @JavascriptInterface public void photoRemove(String id) { drop.remove(id); }
+        @JavascriptInterface public String apps() {
+            JSONArray out = new JSONArray();
+            for (ResolveInfo r : getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) try {
+                if (r.activityInfo.packageName.equals(getPackageName())) continue;
+                out.put(new JSONObject().put("pkg", r.activityInfo.packageName).put("name", r.loadLabel(getPackageManager()).toString()).put("icon", png(r.loadIcon(getPackageManager()))));
+            } catch (Exception e) { Log.w("RedRock", e); }
+            return out.toString();
+        }
+        private String png(Drawable d) {
+            Bitmap b = Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888); d.setBounds(0, 0, 144, 144); d.draw(new Canvas(b));
+            ByteArrayOutputStream o = new ByteArrayOutputStream(); b.compress(Bitmap.CompressFormat.PNG, 100, o); return "data:image/png;base64," + Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP);
+        }
+    }
+}
