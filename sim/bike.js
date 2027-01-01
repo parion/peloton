@@ -58,6 +58,7 @@
     backup: () => JSON.stringify({ on: false }),
     pref: k => get('pref:' + k), setPref: (k, v) => put('pref:' + k, v),
     ...music,
+    brightness: () => +get('brightness') || 80, setBrightness: v => put('brightness', v), brightnessAccess: () => note('open brightness access'),
     settings: () => note('open tablet settings'), open: p => { note('open', p); return true; }, stream: () => false,
     photo: () => '', photoStart: () => '', photoStop() { }, photoRemove() { },
     apps: () => JSON.stringify([tile('org.schabi.newpipe', 'NewPipe'), tile('com.android.settings', 'Settings')]),

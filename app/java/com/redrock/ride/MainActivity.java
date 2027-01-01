@@ -139,6 +139,19 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void videoBack() { RideService s = RideService.live; if (s != null) s.video.back(); }
         @JavascriptInterface public void musicAccess() { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
         @JavascriptInterface public void settings() { startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        /** Brightness of the whole tablet, 20 to 100, so videos and other apps follow too. -1 until Android lets us change it.
+         *  Squared, because the eye sees the low end of the backlight's 0 to 255 much more finely than the top. */
+        @JavascriptInterface public int brightness() {
+            if (!Settings.System.canWrite(MainActivity.this)) return -1;
+            return (int) Math.round(100 * Math.sqrt(Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 255) / 255.0));
+        }
+        @JavascriptInterface public void setBrightness(int percent) {
+            if (!Settings.System.canWrite(MainActivity.this)) return;
+            double p = Math.max(20, Math.min(100, percent)) / 100.0;   // 20 is a backlight of 10, the lowest this tablet goes
+            Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL);
+            Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, (int) Math.round(255 * p * p));
+        }
+        @JavascriptInterface public void brightnessAccess() { startActivity(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:" + getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
         @JavascriptInterface public boolean open(String pkg) {
             Intent i = getPackageManager().getLaunchIntentForPackage(pkg); if (i == null) return false;
             try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; } catch (Exception e) { Log.w("RedRock", e); return false; }
