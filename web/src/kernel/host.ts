@@ -7,6 +7,7 @@ import * as music from '../shell/music.ts';
 import * as calendar from '../shell/calendar.ts';
 import * as video from '../shell/video.ts';
 import { drawRide, park } from '../shell/ride.ts';
+import * as scene from '../shell/scene.ts';
 
 /** Registers modules, gives each one only what it asked for, and runs the session of the ride in progress. */
 const modules = new Map<string, Module>();
@@ -115,6 +116,6 @@ export const os = {
   tiles: () => all().filter(m => !legacy.state().ride || !m.session).map(m => `<button class="app press" data-mod="${m.id}"><span class="sys">${moduleIcon(m)}</span><div>${esc(m.name)}</div></button>`).join(''),
   left: (screen: string) => { if (screen !== 'mod') close(); if (screen !== 'ride') park(); },
   sheetChanged: () => { if (search) { clearInterval(search); search = 0; bike.hrSearch(false); } },
-  music: (s: music.State) => { music.state(s); video.changed(); }, musicItems: music.items, videoItems: video.items, mediaBack: () => legacy.screen() === 'video' ? video.back() : music.back(), powerCard: music.powerCard, streak: calendar.count, start: () => music.start(refresh),
-  data: (s: LiveState) => { live(s); music.live(s); const m = open; if (m?.data) guard(m, 'data', () => m.data!(s)); },
+  music: (s: music.State) => { music.state(s); video.changed(); }, musicItems: music.items, videoItems: video.items, mediaBack: () => legacy.screen() === 'video' ? video.back() : music.back(), powerCard: music.powerCard, streak: calendar.count, start: () => { scene.build(); music.start(refresh); },
+  data: (s: LiveState) => { live(s); scene.turn(s.live ? s.c : 0, legacy.screen() === 'home'); music.live(s); const m = open; if (m?.data) guard(m, 'data', () => m.data!(s)); },
 };
