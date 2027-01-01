@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks, tests and builds everything into build/redrock.apk. Run in the container, or from the host: scripts/dev.sh scripts/build.sh
+# Checks, tests and builds everything into build/redrock.apk and build/phone.apk. Run in the container, or from the host: scripts/dev.sh scripts/build.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [ -d web/node_modules ] || (cd web && npm ci --ignore-scripts)

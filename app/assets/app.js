@@ -37,6 +37,8 @@ let user=B.pref('user');if(!USERS.some(u=>u.id===user)){user=USERS.length?USERS[
 const U=()=>USERS.find(u=>u.id===user)||USERS[0]||NOBODY;
 let ftp=+B.pref('ftp_'+user)|| +B.pref('ftp')||0, kg=+B.pref('kg_'+user)|| +B.pref('kg')||79.4, hrMax=+B.pref('hrmax_'+user)||190, screen='home', S={live:false}, trace=[], plan=[], lastT=-1, lastStep=-1, apps=[];
 const pushDefaults=()=>B.defaults(JSON.stringify({name:'Free ride',ftp,kg,user}));
+/* A new weight came in from the phone. */
+window.weighed=()=>{kg=+B.pref('kg_'+user)||kg;pushDefaults()};
 function switchUser(id){user=id;B.setPref('user',id);ftp=+B.pref('ftp_'+user)|| +B.pref('ftp')||0;kg=+B.pref('kg_'+user)|| +B.pref('kg')||79.4;hrMax=+B.pref('hrmax_'+user)||190;pushDefaults();home();}
 
 /* ---- progress stats (per rider) ---- */

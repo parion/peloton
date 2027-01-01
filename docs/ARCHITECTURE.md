@@ -8,7 +8,8 @@
 | Shell | `web/src/shell` | Home, the rail and bar around every screen, and the ride screen with its road |
 | Look | `app/assets/style.css`, `home.svg`, `road.svg` | Colours, type, layout and scenery |
 | Older screens | `app/assets/app.js` | Ride list, summary, progress, pop-ups and races against one ride, from Red Rock. They move to `web/` when they need changing. |
-| Companion | `companion/` | Second copy of rides and settings, on a computer at home |
+| Companion | `companion/` | Second copy of rides and settings, on a computer at home, and the link to the phone |
+| Phone app | `phone/` | Weight from Health Connect to the bike, rides from the bike to Health Connect |
 
 ## Rules that hold it together
 
@@ -42,4 +43,6 @@ A ride keeps which song played when (`songs` in the ride document), with the str
 
 Rides: SQLite on the tablet (`Store`). Riders and settings: Android preferences named `p`. Both go to the companion. Rider photos are not backed up.
 The companion keeps its data in `~/.local/share/switchback` on the computer. If the bike cannot reach it at the last known address, it calls out to the home network and takes the new address from whoever proves to hold the key.
+The phone app has a key of its own, which opens only `/v1/phone/`. `Companion.java` is the signed connection and `Calories.java` the formula; the build puts both in both apps.
+Rides in Health Connect have no pauses, like the recording, so they end earlier than the clock did. Deleting a ride on the bike, or choosing another rider on the phone, takes it out of Health Connect again.
 The companion signs everything with a shared key but does not encrypt it, so keep it on the home network.

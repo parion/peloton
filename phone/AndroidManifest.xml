@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.redrock.phone" android:versionCode="1" android:versionName="1.0">
+  <uses-sdk android:minSdkVersion="34" android:targetSdkVersion="34"/>
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+  <uses-permission android:name="android.permission.health.READ_WEIGHT"/>
+  <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"/>
+  <uses-permission android:name="android.permission.health.WRITE_EXERCISE"/>
+  <uses-permission android:name="android.permission.health.WRITE_POWER"/>
+  <uses-permission android:name="android.permission.health.WRITE_HEART_RATE"/>
+  <uses-permission android:name="android.permission.health.WRITE_DISTANCE"/>
+  <uses-permission android:name="android.permission.health.WRITE_ACTIVE_CALORIES_BURNED"/>
+  <uses-permission android:name="android.permission.health.WRITE_TOTAL_CALORIES_BURNED"/>
+  <application android:label="Switchback" android:allowBackup="false" android:usesCleartextTraffic="true" android:icon="@android:drawable/ic_menu_compass" android:theme="@android:style/Theme.DeviceDefault.DayNight">
+    <activity android:name="com.redrock.ride.PhoneActivity" android:exported="true" android:launchMode="singleTask">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity>
+    <!-- Health Connect grants nothing to an app without a page that says what it does with the data. -->
+    <activity-alias android:name="com.redrock.ride.Why" android:targetActivity="com.redrock.ride.PhoneActivity" android:exported="true" android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW_PERMISSION_USAGE"/>
+        <category android:name="android.intent.category.HEALTH_PERMISSIONS"/>
+      </intent-filter>
+    </activity-alias>
+    <service android:name="com.redrock.ride.PhoneJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
+    <!-- adb holds DUMP and ordinary apps cannot get it, so no other app can point this one at a different computer. -->
+    <receiver android:name="com.redrock.ride.PhonePair" android:exported="true" android:permission="android.permission.DUMP"/>
+  </application>
+</manifest>

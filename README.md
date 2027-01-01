@@ -8,7 +8,7 @@ Open the folder in VS Code and choose **Reopen in Container**. Building the imag
 
 | In the container | |
 |---|---|
-| `scripts/build.sh` | all checks and tests, then `build/redrock.apk` |
+| `scripts/build.sh` | all checks and tests, then `build/redrock.apk` and `build/phone.apk` |
 | `python3 sim/serve.py` | the screens with a pretend bike, at http://localhost:8000 |
 
 Without VS Code: `scripts/dev.sh scripts/build.sh` runs the same in the container.
@@ -18,6 +18,7 @@ Without VS Code: `scripts/dev.sh scripts/build.sh` runs the same in the containe
 | `scripts/deploy.sh` | installs the build on the bike |
 | `scripts/install-companion.sh` | receives backups from the bike, now and after every login. Data: `~/.local/share/switchback` |
 | `scripts/pair-companion.sh` | connects the bike to the companion, once |
+| `scripts/pair-phone.sh` | installs the phone app and connects it to the companion |
 | `scripts/restore-peloton.sh` | switches Peloton's own software back on and restarts the bike |
 
 The container has no USB access, so it cannot reach the bike.
@@ -38,6 +39,16 @@ Metrolist does not update itself in this edition: install a newer one the same w
 ## Videos
 
 YouTube videos come from [NewPipe](https://newpipe.net). Switchback draws the screens (history, playlists, search, ideas for a ride), and NewPipe plays the video full screen with the ride's numbers floating on top. It needs the same notification access as music. In NewPipe, set Settings > Appearance > Tablet mode to Off, so that videos open full screen by themselves, and run `adb shell settings put system user_rotation 1`, or its Back button turns the picture sideways. Tested with 0.29.4.
+
+## Health Connect
+
+A small app on an Android phone (14 or newer) sends your newest weight from Health Connect to the bike, and puts your rides into Health Connect with power, cadence, heart rate, distance and calories. Everything passes through the companion, so that has to be running. To set it up:
+
+1. Run `scripts/build.sh`, then on the host `scripts/install-companion.sh` and `scripts/deploy.sh`.
+2. Connect the phone with USB debugging on and run `scripts/pair-phone.sh` on that computer. If the companion runs on another one: `scripts/pair-phone.sh user@server`.
+3. On the phone, allow all access, background access included, and choose your name.
+
+It syncs about every half hour on Wi-Fi, and whenever you open it. The bike looks for a new weight every 15 minutes, but not during a ride. A weight set on the bike stays until the next weigh-in.
 
 ## Changes from Red Rock
 
