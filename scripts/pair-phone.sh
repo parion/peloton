@@ -9,6 +9,7 @@ cd "$(dirname "$0")/.."
 [ -s build/phone.apk ] || { echo "build/phone.apk is missing. Run scripts/build.sh first."; exit 1; }
 there() { if [ -n "$server" ]; then ssh "$server" "$1"; else bash -c "$1"; fi; }   # on the companion's computer
 server=${1:-}
+[ -z "$server" ] || ssh "$server" true || { echo "Could not log in to $server over ssh, see above. On that computer, ssh has to be switched on."; exit 1; }
 key=$(there 'cat "$HOME/.local/share/switchback/phone-key"') || { echo "No key for the phone. Run scripts/install-companion.sh once more on the companion's computer, so the new companion makes it."; exit 1; }
 [[ $key =~ ^[0-9a-f]{64}$ ]] || { echo "The phone's key looks wrong."; exit 1; }
 host=${2:-$(there 'ip -4 route get 1.1.1.1' | sed -n 's/.* src \([0-9.]*\).*/\1/p')}
