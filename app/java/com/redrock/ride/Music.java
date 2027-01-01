@@ -122,6 +122,8 @@ final class Music {
     }
     private static boolean playing(MediaController c) { PlaybackState s = c.getPlaybackState(); return s != null && (s.getState() == PlaybackState.STATE_PLAYING || s.getState() == PlaybackState.STATE_BUFFERING); }
 
+    /** The title of the video in NewPipe's player, also while it is paused. */
+    String videoTitle() { MediaMetadata m = now == null || !now.getPackageName().equals(Video.PKG) ? null : now.getMetadata(); return m == null ? "" : str(m, MediaMetadata.METADATA_KEY_TITLE); }
     private static String str(MediaMetadata m, String... keys) { for (String k : keys) { String s = m.getString(k); if (s != null && !s.isEmpty()) return s; } return ""; }
 
     private void publish() {

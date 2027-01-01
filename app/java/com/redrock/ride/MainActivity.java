@@ -135,7 +135,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void videoBrowse(String id) { RideService s = RideService.live; if (s != null) s.video.browse(id); }
         @JavascriptInterface public void videoFind(String words) { RideService s = RideService.live; if (s != null) s.video.find(words); }
         @JavascriptInterface public void videoPlay(String json, int i) { RideService s = RideService.live; if (s != null) s.video.play(json, i); }
-        @JavascriptInterface public void videoPage(String kind, String url, String title) { RideService s = RideService.live; if (s != null) s.video.page(kind, url, title); }
+        @JavascriptInterface public void videoPage(String kind, String url, String title) { RideService s = RideService.live; if (s != null) s.video.page(kind, url, title, false); }
         @JavascriptInterface public void videoBack() { RideService s = RideService.live; if (s != null) s.video.back(); }
         @JavascriptInterface public void musicAccess() { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
         @JavascriptInterface public void settings() { startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }

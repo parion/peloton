@@ -37,7 +37,7 @@ Metrolist does not update itself in this edition: install a newer one the same w
 
 ## Videos
 
-YouTube videos come from [NewPipe](https://newpipe.net). Switchback draws the screens (history, playlists, search, ideas for a ride), and NewPipe plays the video full screen with the ride's numbers floating on top. It needs the same notification access as music. In NewPipe, set Settings > Appearance > Tablet mode to Off, so that videos open full screen by themselves. Written against 0.29.4.
+YouTube videos come from [NewPipe](https://newpipe.net). Switchback draws the screens (history, playlists, search, ideas for a ride), and NewPipe plays the video full screen with the ride's numbers floating on top. It needs the same notification access as music. In NewPipe, set Settings > Appearance > Tablet mode to Off, so that videos open full screen by themselves, and run `adb shell settings put system user_rotation 1`, or its Back button turns the picture sideways. Tested with 0.29.4.
 
 ## Changes from Red Rock
 

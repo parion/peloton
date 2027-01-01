@@ -1,10 +1,11 @@
 {
   "name": "peloton-os",
-  "build": { "dockerfile": "Dockerfile" },
+  // Google only makes the Android build tools for Intel Linux. A Mac with Apple silicon runs them through Rosetta.
+  "build": { "dockerfile": "Dockerfile", "options": ["--platform=linux/amd64"] },
   "remoteUser": "vscode",
   // SELinux hosts (Fedora, Bazzite): let the container read the mounted project folder.
   // No USB devices, no host network and no privileged mode: the container cannot reach the bike.
-  "runArgs": ["--security-opt=label=disable", "--cap-drop=NET_RAW"],
+  "runArgs": ["--platform=linux/amd64", "--security-opt=label=disable", "--cap-drop=NET_RAW"],
   "forwardPorts": [8000],
   "portsAttributes": { "8000": { "label": "Bike simulator" } },
   "customizations": { "vscode": { "extensions": ["redhat.java"] } }
