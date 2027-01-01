@@ -2,6 +2,7 @@ import type { LiveState, RideSummary } from '../kernel/types.ts';
 import { bike, el, esc, json, legacy } from '../kernel/legacy.ts';
 import { icon } from './icons.ts';
 import { bend, clock, wavePath } from './wave.ts';
+import { sortOut, type Kept } from './mixes.ts';
 import { from, powerSong, powerSongs, shuffle } from './power.ts';
 
 /** The music screen, the small player in the bar and the wave above the bar. Metrolist does the playing; Music.java is the link. */
@@ -11,11 +12,11 @@ export interface Item { id: string; title: string; sub: string; art: string; son
 type Tab = 'you' | 'library' | 'search';
 const TABS: [Tab, string][] = [['you', 'For you'], ['library', 'Library'], ['search', 'Search']];
 /** Folder names of Metrolist's car library (AutomotiveMediaLibrary.kt there). */
-const HOME = 'auto:home', HISTORY = 'auto:history', POWER = 'power', FOLDERS: [string, string][] = [[POWER, 'Power songs'], ['auto:liked', 'Liked songs'], ['auto:playlists', 'Playlists'], ['auto:albums', 'Albums'], ['auto:artists', 'Artists'], ['auto:top', 'Your top 100'], ['auto:downloads', 'Downloads']];
+const HOME = 'auto:home', MINE = 'auto:youtube-playlists', HISTORY = 'auto:history', POWER = 'power', FOLDERS: [string, string][] = [[POWER, 'Power songs'], ['auto:liked', 'Liked songs'], ['auto:playlists', 'Playlists'], ['auto:albums', 'Albums'], ['auto:artists', 'Artists'], ['auto:top', 'Your top 100'], ['auto:downloads', 'Downloads']];
 const STARTERS = ['Workout hits', '90s rock', 'Running house', 'Hip hop workout', 'Classic rock', 'Country hits'];
 
-let now: State = {}, tab: Tab = 'you', path: { id: string; title: string; sub: string; art: string }[] = [], words = '', redraw = () => { };
-const got = new Map<string, Item[] | null>(), asked = new Map<string, number>();
+let now: State = {}, tab: Tab = 'you', path: { id: string; title: string; sub: string; art: string }[] = [], words = '', noted: Item[] | null | undefined, left = false, redraw = () => { };
+const got = new Map<string, Item[] | null>(), since = new Map<string, number>(), asked = new Map<string, number>();
 const isOpen = () => legacy.screen() === 'music';
 export const hasSong = () => !!now.song;
 
@@ -34,6 +35,7 @@ export function items(id: string | null, list: Item[] | null): void {
   if (id === null) { for (const [k] of asked) if (!got.has(k)) items(k, null); return; }
   clearTimeout(asked.get(id));
   if (list || !got.get(id)) got.set(id, list);
+  since.set(id, Date.now());
   if (isOpen()) library();
 }
 
@@ -60,17 +62,18 @@ function folder(f: { id: string; title: string; sub: string; art: string }): str
   return `<div class="fold">${cover({ art: f.art || list?.[0]?.art || '' }, 'big')}<div><h2>${esc(f.title)}</h2><p>${esc(f.sub || (list?.length ? `${list.length} ${first ? list.length === 1 ? 'song' : 'songs' : 'in here'}` : ''))}</p>${first && f.id === POWER ? `<button class="btn main mbtn" data-power="">Play</button><button class="btn mbtn" data-power="?">Shuffle</button>` : first ? `<button class="btn main mbtn" data-play="${esc(first.id)}">Play</button>${mix ? `<button class="btn mbtn" data-play="${esc(mix.id)}">Shuffle</button>` : ''}` : ''}</div></div>`
     + (all === undefined ? blank(5, 'sg') : all === null ? sorry(f.id) : list!.length ? list!.map(i => row(i, f.id === POWER)).join('') : f.id === POWER ? '<p class="note">Ride with music on. The song of your strongest minute lands here after every ride.</p>' : '<p class="note">Nothing in here yet.</p>');
 }
+const shelf = (title: string, list: Item[], power?: boolean) => list.length ? `<h3>${title}</h3><div class="shelf">${list.slice(0, 20).map(i => card(i, power)).join('')}</div>` : '';
 function forYou(): string {
-  const picks = want(HOME), lately = want(HISTORY)?.filter(i => !shuffled(i)) ?? [];
-  const strong = power();
-  return (strong.length ? `<h3>Power songs</h3><div class="shelf">${strong.slice(0, 15).map(i => card(i, true)).join('')}</div>` : '') + (lately.length ? `<h3>Played lately</h3><div class="shelf">${lately.slice(0, 15).map(i => card(i)).join('')}</div>` : '')
-    + `<h3>Picked for you</h3>` + (picks === undefined ? `<div class="covs">${blank(10, 'cd')}</div>` : !picks?.length ? sorry(HOME) : `<div class="covs">${picks.filter(i => !shuffled(i)).map(i => card(i)).join('')}</div>`);
+  const home = want(HOME), own = want(MINE) ?? [], lately = want(HISTORY)?.filter(i => !shuffled(i)) ?? [];
+  const { mixes, rest, keep } = sortOut(home?.filter(i => !shuffled(i)) ?? [], json<Kept[]>(bike.pref('music_mixes')) ?? [], Date.now());
+  if (mixes.length && home !== noted) { noted = home; bike.setPref('music_mixes', JSON.stringify(keep)); }
+  return (home === undefined ? `<h3>Your mixes</h3><div class="covs">${blank(5, 'cd')}</div>` : shelf('Your mixes', mixes)) + shelf('Your playlists', own) + shelf('Power songs', power(), true) + shelf('Played lately', lately)
+    + (home === undefined ? '' : `<h3>${mixes.length ? 'More for you' : 'Picked for you'}</h3>` + (!home?.length ? sorry(HOME) : `<div class="covs">${rest.map(i => card(i)).join('')}</div>`));
 }
 function yours(): string {
   const lists = want('auto:playlists');
-  return `<div class="folds">${FOLDERS.map(([id, t]) => `<button class="press" data-open="${id}">${esc(t)}</button>`).join('')}</div>`
-    + (lists?.length ? `<h3>Your playlists</h3><div class="covs">${lists.map(i => card(i)).join('')}</div>` : '<h3>Your own playlists</h3><p class="note">Sign in inside Metrolist and your YouTube Music library shows up here.</p>')
-    + `<button class="btn mbtn" data-app="com.metrolist.music">Open Metrolist</button>`;
+  return `<div class="folds">${FOLDERS.map(([id, t]) => `<button class="press" data-open="${id}">${esc(t)}</button>`).join('')}<button class="press out" data-app="com.metrolist.music" aria-label="Open Metrolist, another app">Open Metrolist${icon('out')}</button></div>`
+    + (lists?.length ? `<h3>Your playlists</h3><div class="covs">${lists.map(i => card(i)).join('')}</div>` : '<h3>Your own playlists</h3><p class="note">Sign in inside Metrolist and your YouTube Music library shows up here.</p>');
 }
 function results(): string {
   if (!words) return `<h3>Try one of these</h3><div class="folds">${[...new Set([...(json<string[]>(bike.pref('music_finds')) ?? []), ...STARTERS])].slice(0, 6).map(w => `<button class="press" data-find="${esc(w)}">${esc(w)}</button>`).join('')}</div>`;
@@ -137,7 +140,11 @@ export function state(s: State): void {
   card_(); if (title !== s.song?.title) { forget(HISTORY); library(); } else if (ready !== (s.installed && s.allowed) || end !== s.song?.playing) library();
 }
 export function start(chrome: () => void): void { redraw = chrome; buildWave(); state(json<State>(bike.music()) ?? {}); bike.musicDo('look', ''); }
-export function open(): void { bike.musicDo('look', ''); for (const [id, l] of got) if (!l?.length) { got.delete(id); forget(id); } legacy.show('music'); card_(); library(); }
+/** Asks again for lists older than this many ms. The old ones stay on screen until the new ones arrive. */
+function stale(age: number): void { for (const [id, l] of got) if (!l?.length) { got.delete(id); forget(id); } else if (Date.now() - (since.get(id) ?? 0) >= age) forget(id); }
+// Back from Metrolist: you may have signed in, liked something or changed a playlist there
+document.addEventListener('visibilitychange', () => { if (document.hidden) { left = true; return; } if (!left) return; left = false; stale(isOpen() ? 15e3 : 0); if (isOpen()) library(); });
+export function open(): void { bike.musicDo('look', ''); stale(600e3); legacy.show('music'); card_(); library(); }
 /** The Android back button. True when there was a folder to leave. */
 export function back(): boolean { if (!path.length) return false; go(() => path.pop()); return true; }
 /** Several times a second. */

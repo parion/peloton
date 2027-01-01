@@ -6,4 +6,4 @@ cd "$(dirname "$0")/.."
 serial=$(adb devices -l | awk '/model:PLTN_TTR01/ && $2=="device" {print $1}')
 [ "$(wc -w <<<"$serial")" = 1 ] || { echo "Expected exactly one connected Bike+. Check the cable and USB debugging."; exit 1; }
 adb -s "$serial" install -r build/redrock.apk
-adb -s "$serial" shell am start -n com.redrock.ride/.MainActivity
+adb -s "$serial" shell input keyevent HOME   # the way the bike opens it, so there is only ever one copy of the screens

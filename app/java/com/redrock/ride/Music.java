@@ -153,12 +153,12 @@ final class Music {
             state = o.toString(); tell("music", state);
         } catch (JSONException e) { Log.w("RedRock", "music", e); }
     }
-    private static final String SONG = "auto:song:", QUEUED = "auto:queue:";   // ids in Metrolist's library; the last part is YouTube's id in base64
+    private static final String SONG = "auto:song:", QUEUED = "auto:queue:", LIST = "auto:playlist:youtube:";   // ids in Metrolist's library; the last part is YouTube's id in base64
     private static Track trackOf(MediaMetadata m, String title) {
-        String key = str(m, MediaMetadata.METADATA_KEY_MEDIA_ID), id = key;
-        try { if (key.startsWith(QUEUED)) id = new String(Base64.decode(key.substring(key.lastIndexOf(':') + 1), Base64.URL_SAFE), java.nio.charset.StandardCharsets.UTF_8); } catch (IllegalArgumentException e) { id = ""; }
+        String key = str(m, MediaMetadata.METADATA_KEY_MEDIA_ID), id = key.startsWith(QUEUED) ? text(key.substring(key.lastIndexOf(':') + 1)) : key;
         return id.isEmpty() ? null : new Track(id, key, title, str(m, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE));
     }
+    private static String text(String code) { try { return new String(Base64.decode(code, Base64.URL_SAFE), java.nio.charset.StandardCharsets.UTF_8); } catch (IllegalArgumentException e) { return ""; } }
     private static String code(String id) { return Base64.encodeToString(id.getBytes(java.nio.charset.StandardCharsets.UTF_8), Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP); }
 
     private static JSONObject actions(PlaybackState s) throws JSONException {
@@ -240,22 +240,24 @@ final class Music {
             run(now, what, arg);
         } catch (Exception e) { Log.w("RedRock", "music " + what, e); }
     }); }
-    /** Plays songs by YouTube id, in order. Metrolist takes one to start with and the others are added to its queue once that one is on.
-     *  A song it does not know any more is skipped. */
+    /** Plays songs by YouTube id, in order. Metrolist takes one to start with and fills the queue with songs like it. Once that one
+     *  is on, the others go in right behind it, last one first, so a song it does not know any more leaves no gap. */
+    private static final String QUEUE = "android.support.v4.media.session.command.";   // how Android's support library changes a queue
     private void playList(JSONArray ids, int first, int run) {
         if (run != listRun || first >= ids.length()) return;
         Track old = track; String before = old == null ? "" : old.key;
         MediaController c = new MediaController(ctx, browser.getSessionToken()); c.getTransportControls().playFromMediaId(SONG + code(ids.optString(first)), null);
         long until = android.os.SystemClock.uptimeMillis() + 12000;
         main.postDelayed(new Runnable() {
-            int next = first + 1;
+            int next = ids.length() - 1; boolean started;
             @Override public void run() {
                 if (run != listRun) return;
-                Track t = track; boolean on = next > first + 1 || t != null && !t.key.equals(before) && t.id.equals(ids.optString(first));
-                if (!on) { if (android.os.SystemClock.uptimeMillis() > until) connected(() -> playList(ids, first + 1, run)); else main.postDelayed(this, 200); return; }
-                if (next >= ids.length()) return;
-                Bundle b = new Bundle(); b.putString("androidx.media.PlaybackStateCompat.Extras.KEY_MEDIA_ID", SONG + code(ids.optString(next++)));
-                c.getTransportControls().sendCustomAction("ADD_TO_QUEUE", b); main.postDelayed(this, 150);
+                Track t = track; started = started || t != null && !t.key.equals(before) && t.id.equals(ids.optString(first));
+                if (!started) { if (android.os.SystemClock.uptimeMillis() > until) connected(() -> playList(ids, first + 1, run)); else main.postDelayed(this, 200); return; }
+                if (next <= first) return;
+                Bundle b = new Bundle(); b.putInt(QUEUE + "ARGUMENT_INDEX", 1);
+                b.putParcelable(QUEUE + "ARGUMENT_MEDIA_DESCRIPTION", new MediaDescription.Builder().setMediaId(SONG + code(ids.optString(next--))).build());
+                c.sendCommand(QUEUE + "ADD_QUEUE_ITEM_AT", b, null); main.postDelayed(this, 120);
             }
         }, 200);
     }
@@ -300,18 +302,28 @@ final class Music {
         Message m = Message.obtain(); m.what = what; m.arg1 = 1; data.putInt("data_calling_uid", Process.myUid()); m.setData(data); m.replyTo = replies; search.send(m);
     }
 
-    /** The contents of one folder. The answer goes to PelotonOS.musicItems(id, items). */
+    /** The contents of one folder. The answer goes to PelotonOS.musicItems(id, items), for a long playlist again with every 100 songs more. */
     void browse(String id) { main.post(() -> connected(() -> {
-        browser.unsubscribe(id);
-        browser.subscribe(id, new MediaBrowser.SubscriptionCallback() {
-            @Override public void onChildrenLoaded(String parent, List<MediaBrowser.MediaItem> items) {
-                if (browser != null) browser.unsubscribe(id);
-                JSONArray a = new JSONArray(); for (MediaBrowser.MediaItem i : items) add(a, i.getDescription(), i.getFlags());
-                answer(id, a);
-            }
-            @Override public void onError(String parent) { if (browser != null) browser.unsubscribe(id); answer(id, null); }
-        });
+        String list = id.startsWith(LIST) ? text(id.substring(LIST.length())) : "";
+        if (list.isEmpty()) load(id, null, 0, 1); else load(id, new JSONArray(), 0, list.startsWith("VLRD") || list.startsWith("RD") ? 1 : 20);   // RD: a mix, which never ends
     })); }
+    private static final int PAGE = 100;
+    /** sofar: null to ask for everything at once. */
+    private void load(String id, JSONArray sofar, int page, int pages) {
+        if (browser == null) { answer(id, null); return; }
+        Bundle o = new Bundle(); if (sofar != null) { o.putInt(MediaBrowser.EXTRA_PAGE, page); o.putInt(MediaBrowser.EXTRA_PAGE_SIZE, PAGE); }
+        MediaBrowser.SubscriptionCallback got = new MediaBrowser.SubscriptionCallback() {
+            @Override public void onChildrenLoaded(String parent, List<MediaBrowser.MediaItem> items) {
+                if (browser != null) browser.unsubscribe(id, this);
+                JSONArray a = sofar == null ? new JSONArray() : sofar; for (MediaBrowser.MediaItem i : items) add(a, i.getDescription(), i.getFlags());
+                answer(id, a); if (items.size() >= PAGE && page + 1 < pages) load(id, a, page + 1, pages);
+            }
+            @Override public void onChildrenLoaded(String parent, List<MediaBrowser.MediaItem> items, Bundle options) { onChildrenLoaded(parent, items); }
+            @Override public void onError(String parent) { if (browser != null) browser.unsubscribe(id, this); if (page == 0) answer(id, null); }
+            @Override public void onError(String parent, Bundle options) { onError(parent); }
+        };
+        if (sofar == null) browser.subscribe(id, got); else browser.subscribe(id, o, got);
+    }
 
     /** Songs for some words. The answer goes to PelotonOS.musicItems("find:" + words, items). */
     void find(String words) { main.post(() -> connected(() -> {

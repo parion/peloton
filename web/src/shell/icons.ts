@@ -18,6 +18,7 @@ const SHAPES = {
   back: '<path d="M14.500 5l-7 7 7 7"/>',
   plus: '<path d="M12 6v12M6 12h12"/>',
   minus: '<path d="M6 12h12"/>',
+  out: '<path d="M14 5h5v5M19 5l-8 8M10.500 6H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-3.500"/>',
   mount: '<path d="M2.5 19l6.5-11 4 6.5 2.5-3.500 6 8z"/>',
 };
 export type Icon = keyof typeof SHAPES;

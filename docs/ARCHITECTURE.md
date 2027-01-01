@@ -26,6 +26,8 @@
 
 `web/src/shell/music.ts` draws the screen, the small player and the wave. Folder names such as `auto:home` belong to Metrolist, so look there first if a shelf goes empty after an update. `?music=off` and `?music=none` show the empty states in the simulator.
 
+`mixes.ts` sorts Metrolist's home page: Liked Music and the mixes YouTube makes for the account first (list ids starting with `RDTMAK`), the rest below. Playlists load 100 songs at a time, and mixes stop there because they never end.
+
 A ride keeps which song played when (`songs` in the ride document), with the strongest full minute of each in watts. `power.ts` turns that into power songs: one from every ride, plus songs with a minute 10% above that ride's average. Only songs Metrolist plays count. Small copies of their covers stay on the tablet in `files/covers` and are not backed up.
 
 ## Data
