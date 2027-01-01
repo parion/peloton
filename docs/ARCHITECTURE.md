@@ -20,6 +20,12 @@
 
 `web/src/kernel/physics.ts` and `Ride.speed` must stay identical, or races stop matching the recorded distance.
 
+## Music
+
+`Music.java` links to Metrolist through Android's own media interfaces: a media session for what is playing and the buttons, and the library it offers to car screens for browsing. Search uses the second channel of Android's old media library; `android/support/v4` holds the two small classes that needs, and their names must not change. Covers reach the page as `https://art.local/...`, answered inside the app. Any other player, such as a video in NewPipe, shows up in the small player too.
+
+`web/src/shell/music.ts` draws the screen, the small player and the wave. Folder names such as `auto:home` belong to Metrolist, so look there first if a shelf goes empty after an update. `?music=off` and `?music=none` show the empty states in the simulator.
+
 ## Data
 
 Rides: SQLite on the tablet (`Store`). Riders and settings: Android preferences named `p`. Both go to the companion. Rider photos are not backed up.

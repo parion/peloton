@@ -25,6 +25,13 @@
 <main class="screen" id="sum"></main><main class="screen" id="hist"></main><main class="screen" id="prog"></main>
 <main class="screen" id="mod"><h1 id="modTitle"></h1><div id="modBody"></div></main>
 
+<main class="screen" id="music">
+  <section id="mNow" class="none"></section>
+  <section class="panel" id="mLib"><header><div class="tabs" id="mTabs" role="tablist"></div><button class="press" id="mRide" data-do="home" aria-label="Back to your ride"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="16" r="3.8"/><circle cx="18" cy="16" r="3.8"/><path d="M6 16l4-7h6l2 7M10 9l3 7h-7M9 6.5h2.5M16 9l-.8-3H18"/></svg><span></span></button></header>
+    <div id="mFind"><input id="mWords" class="field" autocomplete="off" placeholder="Song, artist or album" aria-label="Search music" enterkeyhint="search"></div><div class="scroll" id="mBody"></div></section>
+</main>
+<div id="wave"></div>
+
 <aside id="rail"><div>
     <button class="press h-only" data-do="riders" aria-label="Switch rider"><img class="av" id="me" alt=""></button><button class="r-only" tabindex="-1" aria-hidden="true"><img class="av" id="me2" alt=""></button>
     <div id="clock"></div><div id="date"></div>
@@ -34,7 +41,7 @@
 
 <footer id="bar">
   <div class="pod" id="res"><button class="press" data-nudge="-1" aria-label="Less resistance" style="color:var(--blue)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 6 7-6"/></svg></button><div><b id="dR">–</b><span>Resistance</span></div><button class="press" data-nudge="1" aria-label="More resistance" style="color:var(--red)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-6 7 6"/></svg></button></div>
-  <nav id="nav"></nav>
+  <nav id="nav"></nav><div id="mini"></div>
   <button class="pod press" id="hr" data-do="hr"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.200 4.200 0 0 1 12 7.5 4.200 4.200 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg><div><b></b><span></span></div></button>
 </footer>
 <div id="veil"></div>

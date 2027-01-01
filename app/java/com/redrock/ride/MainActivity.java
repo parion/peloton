@@ -21,6 +21,8 @@ import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -59,6 +61,12 @@ public class MainActivity extends Activity {
             @Override public boolean onConsoleMessage(ConsoleMessage m) { Log.i("RedRock", "js:" + m.lineNumber() + " " + m.message()); return true; }
         });
         web.setWebViewClient(new WebViewClient() {
+            /** Covers from the music player. Nothing at this address is on the internet. */
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest q) {
+                if (!"art.local".equals(q.getUrl().getHost())) return null;
+                RideService s = RideService.live; java.io.InputStream in = s == null ? null : s.music.art(q.getUrl());
+                return in != null ? new WebResourceResponse("image/*", null, in) : new WebResourceResponse("text/plain", "utf-8", 404, "None", new java.util.HashMap<>(), new java.io.ByteArrayInputStream(new byte[0]));
+            }
             /** The screens crashed or Android took their memory. The ride goes on in RideService, so just draw them again. */
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
                 Log.w("RedRock", "screens restarted, crashed=" + d.didCrash());
@@ -115,6 +123,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void hrSearch(boolean on) { RideService s = RideService.live; if (s != null) s.hr.search(on); }
         @JavascriptInterface public String hrFound() { RideService s = RideService.live; return s == null ? "[]" : s.hr.found(); }
         @JavascriptInterface public String backup() { RideService s = RideService.live; return s == null ? "{}" : s.backup.status(); }
+        /** Music: what is playing, the buttons, and the library. Changes and answers arrive as PelotonOS.music and PelotonOS.musicItems. */
+        @JavascriptInterface public String music() { RideService s = RideService.live; return s == null ? "{}" : s.music.state(); }
+        @JavascriptInterface public void musicDo(String what, String arg) { RideService s = RideService.live; if (s != null) s.music.act(what, arg); }
+        @JavascriptInterface public void musicBrowse(String id) { RideService s = RideService.live; if (s != null) s.music.browse(id); }
+        @JavascriptInterface public void musicFind(String words) { RideService s = RideService.live; if (s != null) s.music.find(words); }
+        @JavascriptInterface public void musicAccess() { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
         @JavascriptInterface public void settings() { startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
         @JavascriptInterface public boolean open(String pkg) {
             Intent i = getPackageManager().getLaunchIntentForPackage(pkg); if (i == null) return false;

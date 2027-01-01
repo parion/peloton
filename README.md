@@ -26,6 +26,15 @@ The container has no USB access, so it cannot reach the bike.
 
 How it fits together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). New modules: [docs/MODULES.md](docs/MODULES.md).
 
+## Music
+
+Songs come from [Metrolist](https://github.com/MetrolistGroup/Metrolist), an unofficial YouTube Music player. It plays in the background and Switchback draws the screens. To set it up on a fresh tablet:
+
+1. Download `Metrolist-foss.apk` from its releases, compare it with `SHA256SUMS`, and run `adb install Metrolist-foss.apk`. Open it once and finish its setup. Tested with 14.2.1.
+2. Let Switchback see the player: `adb shell cmd notification allow_listener com.redrock.ride/com.redrock.ride.MusicAccess`. It reads no notifications; Android ties control of other players to this permission.
+
+Metrolist does not update itself in this edition: install a newer one the same way when songs stop playing.
+
 ## Changes from Red Rock
 
 - New look and name. The typeface is [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk), under the SIL Open Font License in `app/assets/HankenGrotesk-OFL.txt`.

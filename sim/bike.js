@@ -17,6 +17,18 @@
   setInterval(() => { if (!ride || ride.paused || !bike.live) return; ride.still = !bike.rpm; if (ride.still) return; const w = watts(); ride.w.push(w); ride.c.push(bike.rpm); ride.r.push(bike.res); ride.h.push(hrOn ? bike.hr : 0); ride.m += speed(w, ride.kg + 9); window.PelotonOS?.tick(); }, 1000 / rate);
   const note = (...a) => console.log('[bike]', ...a);
   const tile = (pkg, name) => ({ pkg, name, icon: 'rouvy.svg' });
+  // A pretend player. ?music=off starts with nothing playing, ?music=none without Metrolist
+  const art = (i, t) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="hsl(${i * 47 % 360} 55% 42%)"/><circle cx="${60 + i * 31 % 90}" cy="${60 + i * 17 % 70}" r="46" fill="hsl(${(i * 47 + 40) % 360} 80% 68%)"/><path d="M0 200L70 ${110 + i * 13 % 40}L120 170L200 ${120 + i * 7 % 50}V200z" fill="hsl(${(i * 47 + 190) % 360} 45% 22%)"/></svg>`);
+  const SONGS = ['Sierras', 'Bad Slushie', 'Long Way Up', 'A Very Long Song Title That Does Not Fit (Extended Mix)', 'Red Dirt', 'Low Sun', 'Headwind', 'Second Breath', 'Granny Gear'].map((title, i) => ({ id: 's' + i, title, sub: ['Cin City', 'Violet VA', 'The Washouts'][i % 3], art: art(i), song: true }));
+  const LISTS = ['Climbing songs', "'90s Alternative", 'Country Hotlist', 'The Hit List', 'Feel-Good Classic Rock', "'00s Hip Hop", 'Desert drive', 'Slow burn', 'House for hills', 'Cool down'].map((title, i) => ({ id: 'l' + i, title, sub: ['YouTube Music', 'Mixed artists'][i % 2], art: art(i + 20), song: false }));
+  let at = Q.get('music') ? -1 : 0, from = Date.now() - 74e3, held = 0, vol = .4; const faves = new Set();
+  const say = () => window.PelotonOS?.music(JSON.parse(music.music())), pos = () => held || Date.now() - from, jump = i => { at = (i + SONGS.length) % SONGS.length; from = Date.now(); held = 0; };
+  const music = {
+    music: () => { const s = SONGS[at]; return JSON.stringify({ installed: Q.get('music') !== 'none', allowed: true, vol, ...(s && { song: { title: s.title, artist: s.sub, own: true, playing: !held, wait: false, dur: 198000, at: pos(), when: Date.now(), art: s.art, tint: ['#5f5125', '#24425f', '#5b2b4f'][at % 3], can: { next: true, prev: true, seek: true, TOGGLE_LIKE: faves.has(at) ? 'Remove from favorites' : 'Add to favorites' } } }) }); },
+    musicDo: (what, arg) => { ({ play: () => { if (at < 0) at = 0; from = Date.now() - held; held = 0; }, pause: () => { held = pos(); }, next: () => jump(at + 1), prev: () => jump(at - 1), seek: () => { from = Date.now() - arg; if (held) held = +arg; }, id: () => jump(Math.max(0, SONGS.findIndex(s => s.id === arg))), volume: () => { vol = Math.max(0, Math.min(1, vol + arg / 15)); }, TOGGLE_LIKE: () => { faves.has(at) ? faves.delete(at) : faves.add(at); } })[what]?.(); setTimeout(say, 80); },
+    musicBrowse: id => setTimeout(() => PelotonOS.musicItems(id, id === 'auto:home' ? LISTS : id === 'auto:history' ? SONGS.slice(0, 8) : id[0] === 'l' ? [{ id: id + '/__shuffle__', title: 'Shuffle', sub: '', art: '', song: true }, ...SONGS] : []), 300),
+    musicFind: w => setTimeout(() => PelotonOS.musicItems('find:' + w, SONGS), 300), musicAccess: () => note('open notification access'),
+  };
   window.Bike = {
     state() {
       const on = bike.live, o = { live: on, error: on ? '' : 'Simulated link loss', w: on ? watts() : 0, c: on ? bike.rpm : 0, r: on ? bike.res : 0, mph: speed(watts(), (def.kg || 79.4) + 9) * 2.2369363, app: false, trainerOn: trainer, hrOn, hrDev: !!get('pref:hrdev_' + get('pref:user')), hr: hrOn ? bike.hr : 0, motor: on, want: -1 };
@@ -37,6 +49,7 @@
     hrSearch() { }, hrFound: () => JSON.stringify([{ addr: 'AA', name: 'Pixel Watch 2', rssi: -50 }, { addr: 'BB', name: 'Polar H10', rssi: -80 }]),
     backup: () => JSON.stringify({ on: false }),
     pref: k => get('pref:' + k), setPref: (k, v) => put('pref:' + k, v),
+    ...music,
     settings: () => note('open tablet settings'), open: p => { note('open', p); return true; }, stream: () => false,
     photo: () => '', photoStart: () => '', photoStop() { }, photoRemove() { },
     apps: () => JSON.stringify([tile('org.schabi.newpipe', 'NewPipe'), tile('com.android.settings', 'Settings')]),

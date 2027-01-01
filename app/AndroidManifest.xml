@@ -25,5 +25,9 @@
     </activity>
     <!-- adb holds DUMP and ordinary apps cannot get it, so only adb and this app can command the bike. -->
     <service android:name=".RideService" android:exported="true" android:permission="android.permission.DUMP"/>
+    <!-- Notification access is what lets Music see and steer the player. It reads no notifications. -->
+    <service android:name=".MusicAccess" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+    </service>
   </application>
 </manifest>

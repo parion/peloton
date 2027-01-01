@@ -12,6 +12,12 @@ const SHAPES = {
   pause: '<path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="3"/>',
   go: '<path d="M8 5l11 7-11 7z" fill="currentColor"/>',
   flag: '<path d="M6 21V4h11l-2.5 4L17 12H6"/>',
+  note: '<path d="M9 18V5.5l10-2V16"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>',
+  next: '<path d="M6 6l9 6-9 6z" fill="currentColor"/><path d="M18.500 6v12" stroke-width="2.600"/>',
+  prev: '<path d="M18 6l-9 6 9 6z" fill="currentColor"/><path d="M5.500 6v12" stroke-width="2.600"/>',
+  back: '<path d="M14.500 5l-7 7 7 7"/>',
+  plus: '<path d="M12 6v12M6 12h12"/>',
+  minus: '<path d="M6 12h12"/>',
   mount: '<path d="M2.5 19l6.5-11 4 6.5 2.5-3.500 6 8z"/>',
 };
 export type Icon = keyof typeof SHAPES;

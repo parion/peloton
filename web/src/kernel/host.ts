@@ -3,6 +3,7 @@ import { Runner } from './runner.ts';
 import { bike, el, esc, json, legacy, type Since } from './legacy.ts';
 import { chrome, live } from '../shell/chrome.ts';
 import { home, moduleIcon } from '../shell/home.ts';
+import * as music from '../shell/music.ts';
 import { drawRide, park } from '../shell/ride.ts';
 
 /** Registers modules, gives each one only what it asked for, and runs the session of the ride in progress. */
@@ -30,7 +31,7 @@ export function register(m: Module): void {
   modules.set(m.id, m);
 }
 
-const all = () => [...modules.values()], refresh = () => chrome(legacy.screen(), !!legacy.state().ride, all(), open?.id ?? '');
+const all = () => [...modules.values()], refresh = () => { chrome(legacy.screen(), !!legacy.state().ride, all(), open?.id ?? '', music.hasSong()); music.screenChanged(); };
 function close(): void { const m = open; if (!m) return; open = null; guard(m, 'close', () => m.close?.()); el('#modBody').innerHTML = ''; }
 function launch(id: string): void {
   const m = modules.get(id); if (!m) return;
@@ -103,7 +104,7 @@ function backupLine(): string {
 
 document.addEventListener('click', e => {
   const t = (e.target as Element).closest<HTMLElement>('[data-mod],[data-os]'); if (!t) return;
-  if (t.dataset.mod) launch(t.dataset.mod); else if (t.dataset.os === 'link') link(t.dataset.dev!); else if (t.dataset.os === 'unlink') link(''); else if (t.dataset.os === 'hroff') { bike.hr(false); legacy.sheet(); } else if (t.dataset.os === 'hron') { bike.hr(true); legacy.sheet(); }
+  if (t.dataset.mod) launch(t.dataset.mod); else if (t.dataset.os === 'music') music.open(); else if (t.dataset.os === 'link') link(t.dataset.dev!); else if (t.dataset.os === 'unlink') link(''); else if (t.dataset.os === 'hroff') { bike.hr(false); legacy.sheet(); } else if (t.dataset.os === 'hron') { bike.hr(true); legacy.sheet(); }
 });
 
 export const os = {
@@ -112,5 +113,6 @@ export const os = {
   tiles: () => all().filter(m => !legacy.state().ride || !m.session).map(m => `<button class="app press" data-mod="${m.id}"><span class="sys">${moduleIcon(m)}</span><div>${esc(m.name)}</div></button>`).join(''),
   left: (screen: string) => { if (screen !== 'mod') close(); if (screen !== 'ride') park(); },
   sheetChanged: () => { if (search) { clearInterval(search); search = 0; bike.hrSearch(false); } },
-  data: (s: LiveState) => { live(s); const m = open; if (m?.data) guard(m, 'data', () => m.data!(s)); },
+  music: music.state, musicItems: music.items, musicBack: music.back, start: () => music.start(refresh),
+  data: (s: LiveState) => { live(s); music.live(s); const m = open; if (m?.data) guard(m, 'data', () => m.data!(s)); },
 };

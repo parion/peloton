@@ -7,4 +7,5 @@ import { thePack } from './modules/pack/index.ts';
 [thePack, gauges].forEach(register);
 
 window.PelotonOS = os;
+os.start();
 if (legacy.screen() === 'home') os.home(); else os.chrome();
