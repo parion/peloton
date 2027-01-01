@@ -19,6 +19,9 @@ const SHAPES = {
   plus: '<path d="M12 6v12M6 12h12"/>',
   minus: '<path d="M6 12h12"/>',
   out: '<path d="M14 5h5v5M19 5l-8 8M10.500 6H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-3.500"/>',
+  full: '<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>',
+  face: '<circle cx="12" cy="8.500" r="4"/><path d="M4.500 20c1-4 4-6 7.500-6s6.500 2 7.500 6"/>',
+  flame: '<path d="M12 3c.5 3.500 5.800 5.800 5.800 11a5.800 5.800 0 0 1-11.600 0c0-2.200 1-3.800 2.200-5 .2 1.600.9 2.500 1.800 2.900C10 9 10.300 5.500 12 3z"/>',
   mount: '<path d="M2.5 19l6.5-11 4 6.5 2.5-3.500 6 8z"/>',
 };
 export type Icon = keyof typeof SHAPES;

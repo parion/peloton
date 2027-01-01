@@ -10,6 +10,7 @@ interface Bike {
   since(n: number): string; session(): string; hud(value: string, label: string): void;
   hr(on: boolean): void; hrSearch(on: boolean): void; hrFound(): string; backup(): string; nudge(by: number): void;
   music(): string; musicDo(what: string, arg: string): void; musicBrowse(id: string): void; musicFind(words: string): void; musicAccess(): void; songArt(id: string): string;
+  videoBrowse(id: string): void; videoFind(words: string): void; videoPlay(list: string, i: number): void; videoPage(kind: string, url: string, title: string): void; videoBack(): void;
 }
 declare global { interface Window { Bike: Bike; PelotonOS: unknown } }
 declare const S: LiveState;
@@ -26,6 +27,7 @@ declare function hzone(bpm: number, max: number): number;
 declare function uRides(user: string): RideSummary[];
 declare function show(screen: string): void;
 declare function sheet(html?: string): void;
+declare function openRide(id: number): void;
 declare function beep(hz: number): void;
 declare function startWith(ride: object): void;
 
@@ -34,9 +36,10 @@ export const json = <T>(s: string): T | null => { try { return JSON.parse(s) as 
 export const esc = (s: unknown) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 export const el = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 export const legacy = {
-  state: () => S, screen: () => screen, rider: (): Rider => ({ id: user, name: U().name, ftp, kg, hrMax }), rides: () => uRides(user),
+  state: () => S, screen: () => screen, rider: (): Rider => ({ id: user, name: U().name, ftp, kg, hrMax }), rides: () => uRides(user), ridesOf: (u: string) => uRides(u), openRide: (id: number) => openRide(id),
   show: (s: string) => show(s), sheet: (h?: string) => sheet(h), beep: (hz: number) => beep(hz), startWith: (o: object) => startWith(o), esc,
   riders: () => USERS, photo: () => U().photo, week: (u: string) => week(u), goal: (u: string) => goalOf(u), workouts: () => W, profile: (c: HTMLCanvasElement, w: Workout) => profile(c, w),
+  otherMedia: () => media().filter((a: { pkg?: string }) => a.pkg !== 'org.schabi.newpipe' && a.pkg !== 'com.metrolist.music').map(appBtn).join(''),
   mediaTiles: () => media().map(appBtn).join('') || '<p class="note">No video apps yet.</p>',
   heartZone: (b: number) => HZN[hzone(b, hrMax)] ?? 'bpm', powerZone: (w: number, f: number) => { const z = zone(w, f); return (ZN[z < 0 ? 6 : z] ?? '').toLowerCase(); },
 };

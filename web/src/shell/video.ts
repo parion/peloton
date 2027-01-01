@@ -1,0 +1,93 @@
+import { bike, el, esc, json, legacy } from '../kernel/legacy.ts';
+import { icon } from './icons.ts';
+import { Lists, type Item } from './lists.ts';
+import { blank, cover, nowCard, player, sorry } from './music.ts';
+import { clips, favourites, type Clip } from './tube.ts';
+
+/** The video screen. NewPipe finds and plays the videos; Video.java is the link. The card on the left is the music screen's. */
+type Tab = 'you' | 'library' | 'search';
+const TABS: [Tab, string][] = [['you', 'For you'], ['library', 'Library'], ['search', 'Search']];
+const HISTORY = 'history', LISTS = 'playlists';
+/** Shelves for everyone: the heading and the words NewPipe looks for. */
+const TOPICS: [string, string][] = [['Ride somewhere else', 'virtual cycling scenic ride 4k'], ['Follow a workout', 'indoor cycling workout'], ['On the trail', 'mountain bike pov trail'], ['Race day', 'road cycling race highlights']];
+const STARTERS = ['Virtual ride Alps', 'Indoor cycling 30 minutes', 'Downhill MTB POV', 'Tour de France highlights', 'Travel documentary', 'Stand-up comedy'];
+
+let tab: Tab = 'you', path: { id: string; title: string }[] = [], words = '', left = false, title: string | undefined;
+let shown: Clip[][] = [];   // the lists on screen, so that a tap knows what comes after
+const isOpen = () => legacy.screen() === 'video', box = (s: string) => el('#video ' + s);
+const lists = new Lists(id => { if (id.startsWith('find:')) bike.videoFind(id.slice(5)); else bike.videoBrowse(id); }, () => { if (isOpen()) library(); });
+export const items = (id: string | null, list: Item[] | null) => lists.items(id, list);
+
+const put = (l: Clip[]) => shown.push(l) - 1;
+const tap = (n: number, i: number) => `data-clip="${n}:${i}"`;
+const card = (c: Clip, n: number, i: number) => `<button class="cd press" ${tap(n, i)}>${cover(c, '', 'play')}<b>${esc(c.title)}</b><span>${esc(c.by)}</span></button>`;
+function row(c: Clip, n: number, i: number): string {
+  const on = player().song, now = on?.video && on.title === c.title, page = c.kind !== 'STREAM';
+  return `<button class="sg press${now ? on.playing ? ' on' : ' on held' : ''}" ${tap(n, i)}>${cover(c, '', c.kind === 'CHANNEL' ? 'face' : 'play')}<div><b>${esc(c.title)}</b><span>${esc(page ? c.kind === 'CHANNEL' ? 'Channel' : `Playlist  \u00b7  ${c.by}` : c.by)}</span></div>${page ? icon('out') : '<em><u></u><u></u><u></u></em>'}</button>`;
+}
+const shelf = (name: string, l: Clip[]) => { if (!l.length) return ''; const s = l.slice(0, 15), n = put(s); return `<h3>${esc(name)}</h3><div class="shelf">${s.map((c, i) => card(c, n, i)).join('')}</div>`; };
+const rows = (l: Clip[]) => { const n = put(l); return l.map((c, i) => row(c, n, i)).join(''); };
+const mine = () => { const l = lists.want(LISTS); return l?.length ? `<h3>Your playlists</h3><div class="covs">${l.map(i => `<button class="cd press" data-vlist="${esc(i.id)}">${cover(i, '', 'play')}<b>${esc(i.title)}</b></button>`).join('')}</div>` : ''; };
+
+function forYou(): string {
+  const seen = clips(lists.want(HISTORY), 'STREAM'), old = new Set(seen.map(c => c.url));
+  const more = favourites(seen).map(by => shelf(`More from ${by}`, clips(lists.want('find:' + by), 'STREAM').filter(c => c.by === by && !old.has(c.url)))).join('');
+  const topics = TOPICS.map(([name, w]) => { const l = lists.want('find:' + w); return l === undefined ? `<h3>${name}</h3><div class="shelf">${blank(4, 'cd')}</div>` : l === null ? '' : shelf(name, clips(l, 'STREAM')); }).join('');
+  const all = shelf('Watch again', seen) + more + mine() + topics;
+  return all || sorry('topics');
+}
+function yours(): string {
+  const other = legacy.otherMedia();
+  return `<div class="folds"><button class="press" data-vlist="${HISTORY}">History</button><button class="press out" data-app="org.schabi.newpipe" aria-label="Open NewPipe, another app">Open NewPipe${icon('out')}</button></div>`
+    + (mine() || '<h3>Your playlists</h3><p class="note">Playlists you make or bookmark in NewPipe show up here.</p>') + (other ? `<h3 class="others">Other apps</h3><div class="grid">${other}</div>` : '');
+}
+function folder(f: { id: string; title: string }): string {
+  const l = lists.want(f.id), c = clips(l, 'STREAM');
+  return `<div class="fold"><div><h2>${esc(f.title)}</h2>${c.length ? `<p>${c.length} video${c.length > 1 ? 's' : ''}</p>` : ''}</div></div>` + (l === undefined ? blank(5, 'sg') : l === null ? sorry(f.id) : c.length ? rows(c) : '<p class="note">Nothing in here yet.</p>');
+}
+function results(): string {
+  if (!words) return `<h3>Try one of these</h3><div class="folds">${[...new Set([...(json<string[]>(bike.pref('video_finds')) ?? []), ...STARTERS])].slice(0, 6).map(w => `<button class="press" data-find="${esc(w)}">${esc(w)}</button>`).join('')}</div>`;
+  const r = lists.want('find:' + words), c = clips(r); return r === undefined ? blank(5, 'sg') : r === null ? sorry('find:' + words) : c.length ? rows(c) : `<p class="note">Nothing found for \u201c${esc(words)}\u201d.</p>`;
+}
+function library(): void {
+  const b = box('.mbody'), at = path[path.length - 1], p = player();
+  const stuck = !p.tube ? '<h2>NewPipe is not installed</h2><p class="note">It is the app that plays YouTube videos here.</p>'
+    : !p.allowed ? '<h2>Let Switchback see the player</h2><p class="note">Android asks for notification access before one app may control another. Switchback only uses it for music and videos and reads no notifications.</p><button class="btn main mbtn" data-mus="access">Open the setting</button>' : '';
+  box('.mtabs').innerHTML = at ? `<button class="press mback" data-vid="up" aria-label="Back">${icon('back')}</button>` : TABS.map(([k, t]) => `<button role="tab" aria-selected="${k === tab}" data-vtab="${k}">${t}</button>`).join('');
+  box('.mfind').classList.toggle('on', !stuck && !at && tab === 'search');
+  shown = []; const html = stuck || (at ? folder(at) : tab === 'you' ? forYou() : tab === 'library' ? yours() : results());
+  if (b.dataset.h === html) return;
+  const y = b.scrollTop, x = [...b.querySelectorAll('.shelf')].map(s => [s.previousElementSibling?.textContent, s.scrollLeft] as const); b.dataset.h = html; b.innerHTML = html; b.scrollTop = y;
+  b.querySelectorAll('.shelf').forEach(s => { s.scrollLeft = x.find(k => k[0] === s.previousElementSibling?.textContent)?.[1] ?? 0; });
+}
+const go = (f: () => void) => { f(); box('.mbody').scrollTop = 0; library(); };
+
+const topic = (id: string) => id.startsWith('find:');
+const refresh = (age: number) => { lists.stale(age, id => !topic(id)); lists.stale(6 * 3600e3, topic); };
+export function open(): void { bike.musicDo('look', ''); refresh(60e3); legacy.show('video'); title = player().song?.title; nowCard(); library(); }
+/** The Android back button. True when there was a folder to leave. */
+export function back(): boolean { if (!path.length) return false; go(() => path.pop()); return true; }
+/** Something else plays, or it paused. */
+export function changed(): void { if (!isOpen()) return; if (title !== player().song?.title) { title = player().song?.title; lists.forget(HISTORY); } library(); }
+// Back from NewPipe: there is something new in the history, and maybe a new playlist
+document.addEventListener('visibilitychange', () => { if (document.hidden) { left = true; return; } if (!left) return; left = false; refresh(0); if (isOpen()) { nowCard(); library(); } });
+
+function find(w: string): void {
+  w = w.trim(); if (!w) return; const f = el<HTMLInputElement>('#vWords'); f.value = w; f.blur();
+  bike.setPref('video_finds', JSON.stringify([w, ...(json<string[]>(bike.pref('video_finds')) ?? []).filter(x => x !== w)].slice(0, 6)));
+  go(() => { words = w; });
+}
+document.addEventListener('click', e => {
+  const t = (e.target as Element).closest<HTMLElement>('[data-vid],[data-vtab],[data-vlist],[data-clip],#video [data-find],#video [data-again]'); if (!t) return; const d = t.dataset;
+  if (d.vtab) go(() => { tab = d.vtab as Tab; });
+  else if (d.find) find(d.find);
+  else if (d.again) go(() => { if (d.again === 'topics') for (const [, w] of TOPICS) lists.drop('find:' + w); else lists.drop(d.again!); });
+  else if (d.vlist) go(() => path.push({ id: d.vlist!, title: d.vlist === HISTORY ? 'History' : lists.find(d.vlist!)?.title ?? '' }));
+  else if (d.clip) {
+    const [n, i] = d.clip.split(':').map(Number) as [number, number], l = shown[n], c = l?.[i]; if (!c) return;
+    if (c.kind !== 'STREAM') bike.videoPage(c.kind, c.url, c.title);
+    // Only a playlist goes on to the next video by itself
+    else { const many = path.length && path[path.length - 1]!.id !== HISTORY; bike.videoPlay(JSON.stringify((many ? l! : [c]).map(x => ({ url: x.url, title: x.title }))), many ? i : 0); }
+  } else if (d.vid === 'up') back(); else bike.videoBack();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target as Element).id === 'vWords') find((e.target as HTMLInputElement).value); });

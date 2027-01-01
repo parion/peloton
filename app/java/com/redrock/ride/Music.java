@@ -10,21 +10,13 @@ import android.graphics.Color;
 import android.media.AudioManager;
 import android.media.MediaDescription;
 import android.media.MediaMetadata;
-import android.media.browse.MediaBrowser;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
-import android.os.IBinder;
 import android.os.Looper;
-import android.os.Message;
-import android.os.Messenger;
-import android.os.Parcelable;
-import android.os.Process;
-import android.support.v4.media.MediaBrowserCompat;
-import android.support.v4.os.ResultReceiver;
 import android.util.Base64;
 import android.util.Log;
 import org.json.JSONArray;
@@ -37,8 +29,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The music player. Metrolist plays in the background; this shows and steers it, and reads its library the way a car screen does.
- * What is playing and the buttons work for any other player too, such as a video in NewPipe.
+ * The music player. Metrolist plays in the background; this shows and steers it.
+ * What is playing and the buttons work for any other player too, such as a video in NewPipe (see Video).
  * Everything runs on the main thread, except state(), art() and the bridge calls, which may come from any thread.
  */
 final class Music {
@@ -51,9 +43,9 @@ final class Music {
     private final MediaSessionManager sessions;
     private final AudioManager audio;
     private MediaController now;             // what the buttons act on
-    private MediaBrowser browser;
-    private Messenger search, replies;       // the library's second channel, which has the search
-    private final List<Runnable> waiting = new ArrayList<>();
+    private final Library library;
+    /** Told when NewPipe's player changes. */
+    java.util.function.Consumer<PlaybackState> video = s -> { };
     private boolean listening;
     private volatile String state = "{}";
     /** A song Metrolist is playing right now. id is YouTube's, key also changes with the place in the queue. */
@@ -65,7 +57,7 @@ final class Music {
     private volatile String coverKey = ""; private volatile int tint = 0xFF4D5351;
 
     Music(Context c) {
-        ctx = c; access = new ComponentName(c, MusicAccess.class);
+        ctx = c; library = new Library(c, PKG, SERVICE, "musicItems", u -> ART.equals(u.getAuthority()) ? "https://art.local/item?u=" + Uri.encode(u.toString()) : ""); access = new ComponentName(c, MusicAccess.class);
         sessions = c.getSystemService(MediaSessionManager.class); audio = c.getSystemService(AudioManager.class);
         covers = new java.io.File(c.getFilesDir(), "covers"); covers.mkdirs();
         main.post(this::look);
@@ -74,11 +66,11 @@ final class Music {
     void stop() {
         if (listening) sessions.removeOnActiveSessionsChangedListener(changed);
         if (now != null) now.unregisterCallback(cb);
-        drop(); main.removeCallbacksAndMessages(null); work.shutdown();
+        library.drop(); main.removeCallbacksAndMessages(null); work.shutdown();
     }
 
     boolean allowed() { return ctx.getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(access); }
-    private boolean installed() { try { ctx.getPackageManager().getPackageInfo(PKG, 0); return true; } catch (PackageManager.NameNotFoundException e) { return false; } }
+    private boolean installed(String pkg) { try { ctx.getPackageManager().getPackageInfo(pkg, 0); return true; } catch (PackageManager.NameNotFoundException e) { return false; } }
 
     /* ---- what is playing ---- */
     private final MediaSessionManager.OnActiveSessionsChangedListener changed = l -> choose(l);
@@ -118,7 +110,7 @@ final class Music {
         for (MediaController w : watched) if (w.getSessionToken().equals(c.getSessionToken())) return;
         watched.add(c);
         c.registerCallback(new MediaController.Callback() {
-            @Override public void onPlaybackStateChanged(PlaybackState s) { if (s != null && s.getState() == PlaybackState.STATE_PLAYING) use(c); }
+            @Override public void onPlaybackStateChanged(PlaybackState s) { if (s != null && s.getState() == PlaybackState.STATE_PLAYING) use(c); if (c.getPackageName().equals(Video.PKG)) video.accept(s); }
             @Override public void onSessionDestroyed() { watched.remove(c); c.unregisterCallback(this); }
         }, main);
     }
@@ -134,7 +126,7 @@ final class Music {
 
     private void publish() {
         try {
-            JSONObject o = new JSONObject().put("installed", installed()).put("allowed", allowed()).put("vol", volume());
+            JSONObject o = new JSONObject().put("installed", installed(PKG)).put("tube", installed(Video.PKG)).put("allowed", allowed()).put("vol", volume());
             MediaController c = now; MediaMetadata m = c == null ? null : c.getMetadata(); PlaybackState s = c == null ? null : c.getPlaybackState();
             String title = m == null ? "" : str(m, MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
             track = title.isEmpty() || !c.getPackageName().equals(PKG) || s == null || s.getState() != PlaybackState.STATE_PLAYING ? null : trackOf(m, title);
@@ -145,7 +137,7 @@ final class Music {
                 boolean on = playing(c); long at = s == null ? 0 : s.getPosition();
                 if (on && s.getState() == PlaybackState.STATE_PLAYING && s.getLastPositionUpdateTime() > 0) at += (long) ((android.os.SystemClock.elapsedRealtime() - s.getLastPositionUpdateTime()) * s.getPlaybackSpeed());
                 o.put("song", new JSONObject().put("title", title).put("artist", str(m, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE))
-                    .put("own", c.getPackageName().equals(PKG)).put("playing", on).put("wait", s != null && s.getState() == PlaybackState.STATE_BUFFERING)
+                    .put("own", c.getPackageName().equals(PKG)).put("video", c.getPackageName().equals(Video.PKG)).put("playing", on).put("wait", s != null && s.getState() == PlaybackState.STATE_BUFFERING)
                     .put("dur", Math.max(0, m.getLong(MediaMetadata.METADATA_KEY_DURATION))).put("at", Math.max(0, at)).put("when", System.currentTimeMillis())
                     .put("art", coverKey.isEmpty() ? "" : "https://art.local/now?" + Integer.toHexString(coverKey.hashCode())).put("tint", String.format("#%06x", tint & 0xFFFFFF))
                     .put("can", actions(s)));
@@ -169,7 +161,7 @@ final class Music {
         return o;
     }
     String state() { return state; }
-    private static void tell(String what, String json) { MainActivity m = MainActivity.live; if (m != null) m.js("window.PelotonOS&&PelotonOS." + what + "(" + json.replace("\u2028", " ").replace("\u2029", " ") + ")"); }
+    static void tell(String what, String json) { MainActivity m = MainActivity.live; if (m != null) m.js("window.PelotonOS&&PelotonOS." + what + "(" + json.replace("\u2028", " ").replace("\u2029", " ") + ")"); }
 
     /* ---- covers ---- */
     private void cover(String key, Bitmap b, String uri) {
@@ -234,9 +226,9 @@ final class Music {
         try {
             if (what.equals("look")) { look(); return; }
             if (what.equals("volume")) { int v = audio.getStreamVolume(AudioManager.STREAM_MUSIC) + (arg.startsWith("-") ? -1 : 1); audio.setStreamVolume(AudioManager.STREAM_MUSIC, Math.max(0, Math.min(audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC), v)), 0); publish(); return; }
-            if (what.equals("list")) { JSONArray ids = new JSONArray(arg); int run = ++listRun; connected(() -> playList(ids, 0, run)); return; }
+            if (what.equals("list")) { JSONArray ids = new JSONArray(arg); int run = ++listRun; library.open(() -> playList(ids, 0, run)); return; }
             if (what.equals("id") || what.equals("find")) listRun++;
-            if (what.equals("id") || what.equals("find") || now == null) { connected(() -> run(new MediaController(ctx, browser.getSessionToken()), what, arg)); return; }
+            if (what.equals("id") || what.equals("find") || now == null) { library.open(() -> run(library.player(), what, arg)); return; }
             run(now, what, arg);
         } catch (Exception e) { Log.w("RedRock", "music " + what, e); }
     }); }
@@ -246,14 +238,14 @@ final class Music {
     private void playList(JSONArray ids, int first, int run) {
         if (run != listRun || first >= ids.length()) return;
         Track old = track; String before = old == null ? "" : old.key;
-        MediaController c = new MediaController(ctx, browser.getSessionToken()); c.getTransportControls().playFromMediaId(SONG + code(ids.optString(first)), null);
+        MediaController c = library.player(); c.getTransportControls().playFromMediaId(SONG + code(ids.optString(first)), null);
         long until = android.os.SystemClock.uptimeMillis() + 12000;
         main.postDelayed(new Runnable() {
             int next = ids.length() - 1; boolean started;
             @Override public void run() {
                 if (run != listRun) return;
                 Track t = track; started = started || t != null && !t.key.equals(before) && t.id.equals(ids.optString(first));
-                if (!started) { if (android.os.SystemClock.uptimeMillis() > until) connected(() -> playList(ids, first + 1, run)); else main.postDelayed(this, 200); return; }
+                if (!started) { if (android.os.SystemClock.uptimeMillis() > until) library.open(() -> playList(ids, first + 1, run)); else main.postDelayed(this, 200); return; }
                 if (next <= first) return;
                 Bundle b = new Bundle(); b.putInt(QUEUE + "ARGUMENT_INDEX", 1);
                 b.putParcelable(QUEUE + "ARGUMENT_MEDIA_DESCRIPTION", new MediaDescription.Builder().setMediaId(SONG + code(ids.optString(next--))).build());
@@ -276,76 +268,10 @@ final class Music {
     }
 
     /* ---- the library ---- */
-    private void drop() { if (browser != null) { MediaBrowser b = browser; browser = null; search = null; b.disconnect(); } }
-
-    /** Runs f once the library is open. Opening it starts Metrolist in the background. */
-    private void connected(Runnable f) {
-        if (browser != null && browser.isConnected()) { f.run(); return; }
-        waiting.add(f); if (browser != null) return;
-        Bundle hints = new Bundle(); hints.putInt("extra_client_version", 1); hints.putInt("extra_calling_pid", Process.myPid());
-        browser = new MediaBrowser(ctx, new ComponentName(PKG, SERVICE), new MediaBrowser.ConnectionCallback() {
-            @Override public void onConnected() {
-                Bundle x = browser.getExtras(); IBinder b = x == null ? null : x.getBinder("extra_messenger");
-                if (b != null) try {
-                    search = new Messenger(b); replies = new Messenger(new Handler(Looper.getMainLooper()));
-                    Bundle d = new Bundle(); d.putString("data_package_name", ctx.getPackageName()); d.putInt("data_calling_pid", Process.myPid()); d.putBundle("data_root_hints", new Bundle());
-                    send(6, d);
-                } catch (Exception e) { search = null; Log.w("RedRock", "music search", e); }
-                List<Runnable> todo = new ArrayList<>(waiting); waiting.clear(); for (Runnable r : todo) r.run();
-            }
-            @Override public void onConnectionSuspended() { drop(); }
-            @Override public void onConnectionFailed() { Log.w("RedRock", "music library did not open"); browser = null; waiting.clear(); tell("musicItems", "null,null"); }
-        }, hints);
-        browser.connect();
-    }
-    private void send(int what, Bundle data) throws android.os.RemoteException {
-        Message m = Message.obtain(); m.what = what; m.arg1 = 1; data.putInt("data_calling_uid", Process.myUid()); m.setData(data); m.replyTo = replies; search.send(m);
-    }
-
     /** The contents of one folder. The answer goes to PelotonOS.musicItems(id, items), for a long playlist again with every 100 songs more. */
-    void browse(String id) { main.post(() -> connected(() -> {
+    void browse(String id) {
         String list = id.startsWith(LIST) ? text(id.substring(LIST.length())) : "";
-        if (list.isEmpty()) load(id, null, 0, 1); else load(id, new JSONArray(), 0, list.startsWith("VLRD") || list.startsWith("RD") ? 1 : 20);   // RD: a mix, which never ends
-    })); }
-    private static final int PAGE = 100;
-    /** sofar: null to ask for everything at once. */
-    private void load(String id, JSONArray sofar, int page, int pages) {
-        if (browser == null) { answer(id, null); return; }
-        Bundle o = new Bundle(); if (sofar != null) { o.putInt(MediaBrowser.EXTRA_PAGE, page); o.putInt(MediaBrowser.EXTRA_PAGE_SIZE, PAGE); }
-        MediaBrowser.SubscriptionCallback got = new MediaBrowser.SubscriptionCallback() {
-            @Override public void onChildrenLoaded(String parent, List<MediaBrowser.MediaItem> items) {
-                if (browser != null) browser.unsubscribe(id, this);
-                JSONArray a = sofar == null ? new JSONArray() : sofar; for (MediaBrowser.MediaItem i : items) add(a, i.getDescription(), i.getFlags());
-                answer(id, a); if (items.size() >= PAGE && page + 1 < pages) load(id, a, page + 1, pages);
-            }
-            @Override public void onChildrenLoaded(String parent, List<MediaBrowser.MediaItem> items, Bundle options) { onChildrenLoaded(parent, items); }
-            @Override public void onError(String parent) { if (browser != null) browser.unsubscribe(id, this); if (page == 0) answer(id, null); }
-            @Override public void onError(String parent, Bundle options) { onError(parent); }
-        };
-        if (sofar == null) browser.subscribe(id, got); else browser.subscribe(id, o, got);
+        library.browse(id, list.isEmpty() ? 0 : list.startsWith("VLRD") || list.startsWith("RD") ? 1 : 20);   // RD: a mix, which never ends
     }
-
-    /** Songs for some words. The answer goes to PelotonOS.musicItems("find:" + words, items). */
-    void find(String words) { main.post(() -> connected(() -> {
-        String id = "find:" + words; if (search == null) { answer(id, null); return; }
-        Bundle d = new Bundle(); d.putString("data_search_query", words); d.putBundle("data_search_extras", new Bundle());
-        d.putParcelable("data_result_receiver", new ResultReceiver((code, data) -> {
-            JSONArray a = null;
-            if (code == 0 && data != null) try {
-                data.setClassLoader(Music.class.getClassLoader()); a = new JSONArray(); Parcelable[] all = data.getParcelableArray("search_results");
-                if (all != null) for (Parcelable p : all) { MediaBrowserCompat.MediaItem i = (MediaBrowserCompat.MediaItem) p; add(a, i.description, i.flags); }
-            } catch (RuntimeException e) { a = null; Log.w("RedRock", "music results", e); }
-            answer(id, a);
-        }));
-        try { send(8, d); } catch (Exception e) { Log.w("RedRock", "music search", e); answer(id, null); }
-    })); }
-
-    private static void add(JSONArray a, MediaDescription d, int flags) {
-        try {
-            Uri u = d.getIconUri();
-            a.put(new JSONObject().put("id", d.getMediaId()).put("title", String.valueOf(d.getTitle())).put("sub", d.getSubtitle() == null ? "" : d.getSubtitle().toString())
-                .put("art", u == null || !ART.equals(u.getAuthority()) ? "" : "https://art.local/item?u=" + Uri.encode(u.toString())).put("song", (flags & MediaBrowser.MediaItem.FLAG_PLAYABLE) != 0));
-        } catch (JSONException ignored) { }
-    }
-    private static void answer(String id, JSONArray a) { tell("musicItems", JSONObject.quote(id) + "," + (a == null ? "null" : a.toString())); }
+    void find(String words) { library.find(words); }
 }

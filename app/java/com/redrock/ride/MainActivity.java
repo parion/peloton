@@ -34,6 +34,8 @@ public class MainActivity extends Activity {
     private WebView web;
     private final PhotoDrop drop = new PhotoDrop(this);
     static volatile MainActivity live;
+    /** Our screens are what the rider sees. */
+    static volatile boolean front;
     /** An app was installed or removed: refresh the dock. */
     private final BroadcastReceiver apps = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { if (web != null) web.evaluateJavascript("window.loadApps&&loadApps(true)", null); }
@@ -85,8 +87,8 @@ public class MainActivity extends Activity {
             try { startService(new Intent(this, RideService.class).putExtra("hr_on", on ? 1 : 0)); } catch (Exception e) { Log.w("RedRock", "hr re-arm", e); }
         }
     }
-    @Override protected void onStart() { super.onStart(); hud(false); web.onResume(); RideService s = RideService.live; if (s != null) setKeepAwake(s.isAwake()); }
-    @Override protected void onStop() { super.onStop(); drop.stop(); web.onPause(); hud(true); }
+    @Override protected void onStart() { super.onStart(); front = true; hud(false); web.onResume(); RideService s = RideService.live; if (s != null) setKeepAwake(s.isAwake()); }
+    @Override protected void onStop() { super.onStop(); front = false; drop.stop(); web.onPause(); hud(true); }
     @Override protected void onDestroy() { unregisterReceiver(apps); if (live == this) live = null; super.onDestroy(); }
     /** Runs a script in the screens, also while another app is in front. */
     void js(String s) { runOnUiThread(() -> web.evaluateJavascript(s, null)); }
@@ -129,6 +131,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void musicBrowse(String id) { RideService s = RideService.live; if (s != null) s.music.browse(id); }
         @JavascriptInterface public void musicFind(String words) { RideService s = RideService.live; if (s != null) s.music.find(words); }
         @JavascriptInterface public String songArt(String id) { RideService s = RideService.live; return s == null ? "" : s.music.songArt(id); }
+        /** Videos: folders and search answer as PelotonOS.videoItems. Playing opens NewPipe on top of our screens. */
+        @JavascriptInterface public void videoBrowse(String id) { RideService s = RideService.live; if (s != null) s.video.browse(id); }
+        @JavascriptInterface public void videoFind(String words) { RideService s = RideService.live; if (s != null) s.video.find(words); }
+        @JavascriptInterface public void videoPlay(String json, int i) { RideService s = RideService.live; if (s != null) s.video.play(json, i); }
+        @JavascriptInterface public void videoPage(String kind, String url, String title) { RideService s = RideService.live; if (s != null) s.video.page(kind, url, title); }
+        @JavascriptInterface public void videoBack() { RideService s = RideService.live; if (s != null) s.video.back(); }
         @JavascriptInterface public void musicAccess() { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
         @JavascriptInterface public void settings() { startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
         @JavascriptInterface public boolean open(String pkg) {

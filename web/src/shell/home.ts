@@ -1,6 +1,7 @@
 import type { Module } from '../kernel/types.ts';
 import { el, esc, legacy } from '../kernel/legacy.ts';
 import { icon, line } from './icons.ts';
+import { badge } from './calendar.ts';
 import { headline } from './week.ts';
 
 type Tab = 'ride' | 'workouts' | 'watch';
@@ -27,6 +28,7 @@ export function home(modules: Module[]): void {
   const idle = last ? Math.round((midnight(Date.now()) - midnight(last.id)) / 864e5) : -1, [a, b] = headline(legacy.week(me.id).n, legacy.goal(me.id), idle);
   el('#headline').innerHTML = `${a}<br>${b}`;
   el('#last').textContent = last ? `Last ride ${idle === 0 ? 'today' : idle === 1 ? 'yesterday' : new Date(last.id).toLocaleDateString('en-US', idle < 7 ? { weekday: 'long' } : { month: 'short', day: 'numeric' })}: ${Math.round(last.t / 60)} min at ${Math.round(last.avgW)} watts` : '';
+  el('#flame').innerHTML = badge();
   const box = el('#htab'), tabs = el('.tabs');
   tabs.innerHTML = TABS.map(([k, t]) => `<button role="tab" aria-selected="${k === tab}" data-tab="${k}">${t}</button>`).join('');
   tabs.querySelectorAll<HTMLElement>('button').forEach(t => t.onclick = () => { tab = t.dataset.tab as Tab; box.scrollTop = 0; home(modules); });

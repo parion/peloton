@@ -8,7 +8,7 @@
 
 <main class="screen" id="home">
   <div id="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 26h14c6 0 6-8 0-8h-7c-6 0-6-8 0-8h13"/><path d="M21 5l6 5-6 5"/></svg>Switchback</div>
-  <h1 id="headline"></h1><div id="last"></div>
+  <h1 id="headline"></h1><div id="last"></div><div id="flame"></div>
   <section class="panel" id="hpanel"><div class="tabs" role="tablist"></div><div class="scroll" id="htab"></div></section>
 </main>
 
@@ -22,13 +22,18 @@
   <section class="panel" id="rFacts"><div class="num"><b id="dC">0</b><span id="lC">rpm</span></div><div class="num"><b id="fMph">0</b><span>mph</span></div><div class="num"><b id="fMi">0.00</b><span>miles</span></div><div class="num"><b id="fT">0:00</b><span>ridden</span></div></section>
 </main>
 
-<main class="screen" id="sum"></main><main class="screen" id="hist"></main><main class="screen" id="prog"></main>
+<main class="screen" id="sum"></main><main class="screen" id="hist"></main><main class="screen" id="prog"></main><main class="screen" id="streak"></main>
 <main class="screen" id="mod"><h1 id="modTitle"></h1><div id="modBody"></div></main>
 
-<main class="screen" id="music">
-  <section id="mNow" class="none"></section>
-  <section class="panel" id="mLib"><header><div class="tabs" id="mTabs" role="tablist"></div><button class="press" id="mRide" data-do="home" aria-label="Back to your ride"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="16" r="3.8"/><circle cx="18" cy="16" r="3.8"/><path d="M6 16l4-7h6l2 7M10 9l3 7h-7M9 6.5h2.5M16 9l-.8-3H18"/></svg><span></span></button></header>
-    <div id="mFind"><input id="mWords" class="field" autocomplete="off" placeholder="Song, artist or album" aria-label="Search music" enterkeyhint="search"></div><div class="scroll" id="mBody"></div></section>
+<main class="screen media" id="music">
+  <section class="now none"></section>
+  <section class="panel lib"><header><div class="tabs mtabs" role="tablist"></div><button class="press toride" data-do="home" aria-label="Back to your ride"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="16" r="3.8"/><circle cx="18" cy="16" r="3.8"/><path d="M6 16l4-7h6l2 7M10 9l3 7h-7M9 6.5h2.5M16 9l-.8-3H18"/></svg><span></span></button></header>
+    <div class="mfind"><input class="field" id="mWords" autocomplete="off" placeholder="Song, artist or album" aria-label="Search music" enterkeyhint="search"></div><div class="scroll mbody"></div></section>
+</main>
+<main class="screen media" id="video">
+  <section class="now none"></section>
+  <section class="panel lib"><header><div class="tabs mtabs" role="tablist"></div><button class="press toride" data-do="home" aria-label="Back to your ride"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="16" r="3.8"/><circle cx="18" cy="16" r="3.8"/><path d="M6 16l4-7h6l2 7M10 9l3 7h-7M9 6.5h2.5M16 9l-.8-3H18"/></svg><span></span></button></header>
+    <div class="mfind"><input class="field" id="vWords" autocomplete="off" placeholder="Video, channel or topic" aria-label="Search videos" enterkeyhint="search"></div><div class="scroll mbody"></div></section>
 </main>
 <div id="wave"></div>
 

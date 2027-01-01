@@ -31,6 +31,7 @@ public class RideService extends Service {
     Store store;
     Backup backup;
     Music music;
+    Video video;
     volatile String[] hudText;   // {value, label} from the running session, for the floating bar
     private final java.util.concurrent.ExecutorService disk = java.util.concurrent.Executors.newSingleThreadExecutor();
     volatile Ride ride;
@@ -77,7 +78,7 @@ public class RideService extends Service {
         wm = getSystemService(WindowManager.class);
         audio = getSystemService(android.media.AudioManager.class);
         store = Store.get(this); backup = new Backup(this, store);
-        music = new Music(this);
+        music = new Music(this); video = new Video(this, music);
         recover();
         hudScale = getSharedPreferences("hud", MODE_PRIVATE).getFloat("scale", hudScale);
         link = new BikeUsb(this, (w, c, r) -> { Ride x = ride; if (x != null) x.reading(w, c, r); });
@@ -138,7 +139,7 @@ public class RideService extends Service {
         return START_STICKY;
     }
     @Override public IBinder onBind(Intent i) { return null; }
-    @Override public void onDestroy() { live = null; Ride r = ride; if (r != null) save(r, false); disk.shutdown(); backup.stop(); music.stop(); main.removeCallbacksAndMessages(null); unregisterReceiver(wake); link.stop(); hr.stop(); cast.stop(); wifi.stop(); trainer.stop(); showHud(false); super.onDestroy(); }
+    @Override public void onDestroy() { live = null; Ride r = ride; if (r != null) save(r, false); disk.shutdown(); backup.stop(); video.stop(); music.stop(); main.removeCallbacksAndMessages(null); unregisterReceiver(wake); link.stop(); hr.stop(); cast.stop(); wifi.stop(); trainer.stop(); showHud(false); super.onDestroy(); }
 
     /** Wi-Fi trainer switch, kept across restarts. */
     synchronized void setTrainer(boolean on) {
