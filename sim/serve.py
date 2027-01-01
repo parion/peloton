@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Runs the bike's screens in a browser with a pretend bike: python3 sim/serve.py, then open http://localhost:8000"""
-import functools, http.server, json, pathlib
+import functools, http.server, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ASSETS, SIM = ROOT / "app/assets", ROOT / "sim"
@@ -21,9 +21,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.reply(html.replace('<script src="setup.js">', '<script src="/sim/bike.js"></script><script src="setup.js">', 1).encode(), "text/html")
         if path == "/sim/bike.js":
             return self.reply((SIM / "bike.js").read_bytes(), "text/javascript")
-        if path == "/modules/index.js":   # Build.java writes the same line into the app
-            ids = sorted(p.parent.name for p in ASSETS.glob("modules/*/module.js"))
-            return self.reply(f"window.MODULES={json.dumps(ids)};\n".encode(), "text/javascript")
+        if path == "/os.js":
+            return self.reply((ROOT / "web/dist/os.js").read_bytes(), "text/javascript")
         super().do_GET()
 
     def end_headers(self):

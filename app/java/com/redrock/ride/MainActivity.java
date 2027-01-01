@@ -19,9 +19,11 @@ import android.view.View;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
@@ -44,16 +46,28 @@ public class MainActivity extends Activity {
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{ Manifest.permission.ACCESS_FINE_LOCATION }, 7);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        makeWeb();
+        IntentFilter f = new IntentFilter(Intent.ACTION_PACKAGE_ADDED); f.addAction(Intent.ACTION_PACKAGE_REMOVED); f.addDataScheme("package");
+        registerReceiver(apps, f);
+    }
+
+    private void makeWeb() {
         web = new WebView(this);
         web.setBackgroundColor(0xFF140D12);
         WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setTextZoom(100);
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onConsoleMessage(ConsoleMessage m) { Log.i("RedRock", "js:" + m.lineNumber() + " " + m.message()); return true; }
         });
+        web.setWebViewClient(new WebViewClient() {
+            /** The screens crashed or Android took their memory. The ride goes on in RideService, so just draw them again. */
+            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+                Log.w("RedRock", "screens restarted, crashed=" + d.didCrash());
+                if (v == web) { ((android.view.ViewGroup) v.getParent()).removeView(v); v.destroy(); makeWeb(); }
+                return true;
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "Bike");
         setContentView(web);
-        IntentFilter f = new IntentFilter(Intent.ACTION_PACKAGE_ADDED); f.addAction(Intent.ACTION_PACKAGE_REMOVED); f.addDataScheme("package");
-        registerReceiver(apps, f);
         web.loadUrl("file:///android_asset/index.html");
     }
     @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
@@ -66,6 +80,8 @@ public class MainActivity extends Activity {
     @Override protected void onStart() { super.onStart(); hud(false); web.onResume(); RideService s = RideService.live; if (s != null) setKeepAwake(s.isAwake()); }
     @Override protected void onStop() { super.onStop(); drop.stop(); web.onPause(); hud(true); }
     @Override protected void onDestroy() { unregisterReceiver(apps); if (live == this) live = null; super.onDestroy(); }
+    /** Runs a script in the screens, also while another app is in front. */
+    void js(String s) { runOnUiThread(() -> web.evaluateJavascript(s, null)); }
     void setKeepAwake(boolean on) { runOnUiThread(() -> { if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (i.hasCategory(Intent.CATEGORY_HOME)) web.evaluateJavascript("window.goHome&&goHome()", null); }
     @Override public void onBackPressed() { web.evaluateJavascript("window.goBack&&goBack()", null); }
@@ -85,11 +101,18 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void toggle() { RideService s = RideService.live; if (s != null) s.toggle(); }
         @JavascriptInterface public String end() { RideService s = RideService.live; return String.valueOf(s == null ? 0 : s.end()); }
         @JavascriptInterface public String trace() { try { return RideService.live.ride.full().toString(); } catch (Exception e) { return "null"; } }
-        @JavascriptInterface public String rides() { return new Store(MainActivity.this).list().toString(); }
-        @JavascriptInterface public String ride(String id) { try { return new Store(MainActivity.this).read(Long.parseLong(id)); } catch (Exception e) { return "null"; } }
-        @JavascriptInterface public void remove(String id) { new Store(MainActivity.this).delete(Long.parseLong(id)); }
+        @JavascriptInterface public String rides() { return Store.get(MainActivity.this).list().toString(); }
+        @JavascriptInterface public String ride(String id) { try { return Store.get(MainActivity.this).read(Long.parseLong(id)); } catch (Exception e) { return "null"; } }
+        @JavascriptInterface public void remove(String id) { RideService s = RideService.live; Store.get(MainActivity.this).delete(Long.parseLong(id), s != null && s.backup.on()); if (s != null) s.backup.now(); }
         @JavascriptInterface public String pref(String k) { return getSharedPreferences("p", 0).getString(k, ""); }
-        @JavascriptInterface public void setPref(String k, String v) { getSharedPreferences("p", 0).edit().putString(k, v).apply(); }
+        @JavascriptInterface public void setPref(String k, String v) { getSharedPreferences("p", 0).edit().putString(k, v).apply(); RideService s = RideService.live; if (s != null && (k.equals("user") || k.startsWith("hrdev_"))) s.hr.relink(); }
+        /** Session engine: the samples from second n on, the session of the ride in progress, and its text for the floating bar. */
+        @JavascriptInterface public String since(int n) { RideService s = RideService.live; Ride r = s == null ? null : s.ride; return r == null ? "null" : r.since(n); }
+        @JavascriptInterface public String session() { RideService s = RideService.live; Ride r = s == null ? null : s.ride; return r == null || r.session == null ? "null" : r.session.toString(); }
+        @JavascriptInterface public void hud(String value, String label) { RideService s = RideService.live; if (s != null) s.hudText = new String[]{value, label}; }
+        @JavascriptInterface public void hrSearch(boolean on) { RideService s = RideService.live; if (s != null) s.hr.search(on); }
+        @JavascriptInterface public String hrFound() { RideService s = RideService.live; return s == null ? "[]" : s.hr.found(); }
+        @JavascriptInterface public String backup() { RideService s = RideService.live; return s == null ? "{}" : s.backup.status(); }
         @JavascriptInterface public void settings() { startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
         @JavascriptInterface public boolean open(String pkg) {
             Intent i = getPackageManager().getLaunchIntentForPackage(pkg); if (i == null) return false;

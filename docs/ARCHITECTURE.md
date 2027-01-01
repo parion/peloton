@@ -1,0 +1,24 @@
+# Architecture
+
+| Layer | Where | Job |
+|---|---|---|
+| Core | `app/java` | Sensors, resistance limits, recording, ride database, backup. Works without the screens. |
+| Session engine | `web/src/kernel` | Plays the running session, draws it, hands each module its API |
+| Modules | `web/src/modules` | One folder or file each, listed in `web/src/main.ts` |
+| Older screens | `app/assets/app.js` | The original Red Rock screens. They move to `web/` when they need changing. |
+| Companion | `companion/` | Second copy of rides and settings, on a computer at home |
+
+## Rules that hold it together
+
+1. **A session is a replay.** A session's state depends only on its config and the recorded seconds. Live riding, crash recovery, the summary of an old ride and the tests all run the same `step()`. Random choices and history go into the config, which is saved with the ride.
+2. **The ride belongs to the core.** It is written to the database every 10 seconds of riding. If the screens crash they are redrawn. If the whole app stops, a ride less than 15 minutes old comes back paused.
+3. **One road to the motor.** All resistance goes through `ResLimiter`.
+4. **Riding never waits for the network.**
+5. **Formats have versions.** `Ride.VERSION` for ride documents, `Store.DB_VERSION` for the table, `Session.version` for each session. A ride whose session version no longer matches still opens, without its session result.
+
+`web/src/kernel/physics.ts` and `Ride.speed` must stay identical, or races stop matching the recorded distance.
+
+## Data
+
+Rides: SQLite on the tablet (`Store`). Riders and settings: Android preferences named `p`. Both go to the companion. Rider photos are not backed up.
+The companion signs everything with a shared key but does not encrypt it, so keep it on the home network.

@@ -7,7 +7,11 @@ import org.json.JSONObject;
 /** One ride, sampled once per second of pedalling. Workout time only advances while the rider is moving. */
 final class Ride {
     static final int MAX = 6 * 3600;
-    final long startedAt = System.currentTimeMillis();
+    static final int VERSION = 2;   // format of full(); raise it when the meaning of a field changes
+    final long startedAt;
+    final JSONObject session;       // {id, v, cfg} of the session module running this ride, or null
+    final boolean sim;              // made with pretend readings, so never part of anyone's history
+    volatile boolean ended;
     final String name;
     final JSONArray steps;
     final int ftp;
@@ -21,12 +25,34 @@ final class Ride {
     private volatile int curHr;
     private double accW, accC, accR; private int acc;
 
+    /** A new ride, or one picked up again from its saved document (then "id" and the samples are there). */
     Ride(JSONObject o) {
+        startedAt = o.optLong("id", System.currentTimeMillis());
+        session = o.optJSONObject("session");
+        sim = o.optBoolean("sim", false);
         name = o.optString("name", "Free ride");
         steps = o.optJSONArray("steps") == null ? new JSONArray() : o.optJSONArray("steps");
         ftp = o.optInt("ftp", 0);
         kg = o.optDouble("kg", 75);
         user = o.optString("user", "");
+        JSONArray a = o.optJSONArray("w"), b = o.optJSONArray("c"), d = o.optJSONArray("r"), e = o.optJSONArray("h");
+        if (a != null) { for (int i = 0; i < Math.min(a.length(), MAX); i++) add(a.optInt(i), b.optInt(i), d.optInt(i), e.optInt(i)); metres = o.optDouble("m", metres); }
+    }
+
+    private void add(double p, double cad, double res, int bpm) {
+        w[n] = (short) Math.round(p); c[n] = (short) Math.round(cad); r[n] = (short) Math.round(res); h[n] = (short) bpm; n++;
+        maxW = Math.max(maxW, (int) Math.round(p));
+        if (bpm > 0) { sumH += bpm; hrN++; if (bpm > maxH) maxH = bpm; }
+        joules += p; sumW += p; sumC += cad; metres += speed(p, kg + 9);
+    }
+
+    /** Samples from second "from" on, for the session engine. */
+    synchronized String since(int from) {
+        try {
+            JSONArray a = new JSONArray(), b = new JSONArray(), d = new JSONArray(), e = new JSONArray();
+            for (int i = Math.max(0, from); i < n; i++) { a.put(w[i]); b.put(c[i]); d.put(r[i]); e.put(h[i]); }
+            return new JSONObject().put("id", startedAt).put("w", a).put("c", b).put("r", d).put("h", e).toString();
+        } catch (JSONException x) { return "null"; }
     }
 
     synchronized void reading(float watts, int rpm, int res) { accW += watts; accC += rpm; accR += res; acc++; }
@@ -42,11 +68,7 @@ final class Ride {
         idle = cad < 1 ? idle + 1 : 0;
         still = idle >= 3 || (n == 0 && cad < 1);
         if (still || n >= MAX) return;
-        int bpm = curHr;
-        w[n] = (short) Math.round(p); c[n] = (short) Math.round(cad); r[n] = (short) Math.round(res); h[n] = (short) bpm; n++;
-        maxW = Math.max(maxW, (int) Math.round(p));
-        if (bpm > 0) { sumH += bpm; hrN++; if (bpm > maxH) maxH = bpm; }
-        joules += p; sumW += p; sumC += cad; metres += speed(p, kg + 9);
+        add(p, cad, res, curHr);
     }
 
     /** Flat-road speed estimate in m/s for a given power. */
@@ -75,7 +97,10 @@ final class Ride {
     }
 
     synchronized JSONObject summary() throws JSONException {
-        return new JSONObject().put("id", startedAt).put("name", name).put("t", n).put("kj", joules / 1000).put("m", metres)
+        JSONObject o = new JSONObject();
+        if (session != null) o.put("session", new JSONObject().put("id", session.optString("id")));
+        if (sim) o.put("sim", true);
+        return o.put("v", VERSION).put("id", startedAt).put("name", name).put("t", n).put("kj", joules / 1000).put("m", metres)
             .put("avgW", n == 0 ? 0 : sumW / n).put("maxW", maxW).put("avgC", n == 0 ? 0 : sumC / n)
             .put("avgHr", hrN == 0 ? 0 : sumH / hrN).put("maxHr", maxH).put("ftp", ftp).put("user", user).put("kg", kg);
     }
@@ -83,6 +108,7 @@ final class Ride {
     synchronized JSONObject full() throws JSONException {
         JSONObject o = summary(); JSONArray a = new JSONArray(), b = new JSONArray(), d = new JSONArray(), e = new JSONArray();
         for (int i = 0; i < n; i++) { a.put(w[i]); b.put(c[i]); d.put(r[i]); e.put(h[i]); }
+        if (session != null) o.put("session", session);
         return o.put("w", a).put("c", b).put("r", d).put("h", e).put("steps", steps);
     }
 }

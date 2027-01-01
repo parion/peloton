@@ -1,7 +1,12 @@
 package com.redrock.ride;
 
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteOpenHelper;
+import android.util.Log;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -11,31 +16,130 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.text.SimpleDateFormat;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.Locale;
-import java.util.Map;
 import java.util.TimeZone;
-import java.util.concurrent.ConcurrentHashMap;
 
-/** Rides live on the tablet: one JSON file each, plus a TCX copy that Strava and Garmin can import. */
-final class Store {
-    private static final Map<String, String> SUMMARIES = new ConcurrentHashMap<>();   // file name + modified time -> summary, so totals do not re-read every sample
-    private final File dir, tcx;
+/**
+ * The ride database. One row per ride: a small summary for lists, and the whole ride as one JSON document (Ride.full).
+ * The document is also what the companion backs up, so its "v" field is the format version everywhere.
+ * To change the table, raise DB_VERSION and add a step to onUpgrade. Never edit an old step.
+ */
+final class Store extends SQLiteOpenHelper {
+    private static final int DB_VERSION = 1;
+    /** A ride being recorded, a finished ride, and a deleted one the companion has not been told about yet. */
+    static final int LIVE = 0, DONE = 1, DELETED = 2;
+
+    private static Store shared;
+    static synchronized Store get(Context c) { if (shared == null) shared = new Store(c.getApplicationContext()); return shared; }
+
+    private final File tcx, old;
     private final SharedPreferences prefs;
-    Store(Context c) { prefs = c.getSharedPreferences("p", Context.MODE_PRIVATE); dir = new File(c.getFilesDir(), "rides"); dir.mkdirs(); tcx = c.getExternalFilesDir("tcx"); }
 
-    private File file(long id) { return new File(dir, id + ".json"); }
+    private Store(Context c) {
+        super(c, "rides.db", null, DB_VERSION);
+        setWriteAheadLoggingEnabled(true);
+        prefs = c.getSharedPreferences("p", Context.MODE_PRIVATE);
+        tcx = c.getExternalFilesDir("tcx"); old = new File(c.getFilesDir(), "rides");
+    }
 
-    void save(Ride r) throws Exception { write(file(r.startedAt), r.full().toString()); }
+    @Override public void onCreate(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE rides(id INTEGER PRIMARY KEY, rider TEXT NOT NULL, state INTEGER NOT NULL, updated INTEGER NOT NULL, summary TEXT NOT NULL, doc TEXT NOT NULL, synced INTEGER NOT NULL DEFAULT 0)");
+        db.execSQL("CREATE INDEX rides_sync ON rides(state, synced)");
+        importFiles(db);
+    }
+    @Override public void onUpgrade(SQLiteDatabase db, int from, int to) { }
 
-    void finish(Ride r) throws Exception { save(r); if (tcx != null) write(new File(tcx, r.startedAt + ".tcx"), tcx(r)); }
+    /** Rides saved by the original Red Rock, one file each. The files are left where they are. */
+    private void importFiles(SQLiteDatabase db) {
+        File[] f = old.listFiles((d, n) -> n.endsWith(".json")); if (f == null) return;
+        for (File x : f) try { put(db, new JSONObject(new String(Files.readAllBytes(x.toPath()), StandardCharsets.UTF_8)), DONE, false); }
+        catch (Exception e) { Log.w("RedRock", "could not import " + x.getName(), e); }
+    }
 
-    void delete(long id) { file(id).delete(); if (tcx != null) new File(tcx, id + ".tcx").delete(); }
+    private static void put(SQLiteDatabase db, JSONObject doc, int state, boolean synced) throws JSONException {
+        JSONObject s = new JSONObject(doc.toString());
+        for (String k : new String[]{"w", "c", "r", "h", "steps"}) s.remove(k);
+        JSONObject session = s.optJSONObject("session"); if (session != null) session.remove("cfg");
+        ContentValues v = new ContentValues();
+        v.put("id", doc.getLong("id")); v.put("rider", doc.optString("user")); v.put("state", state); v.put("updated", System.currentTimeMillis());
+        v.put("summary", s.toString()); v.put("doc", doc.toString()); v.put("synced", synced ? 1 : 0);
+        db.insertWithOnConflict("rides", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+    }
 
-    String read(long id) throws Exception { return calories(new JSONObject(text(file(id)))).toString(); }
+    /** Saves a ride in progress. Does nothing once the ride has ended, so a late save cannot reopen it. */
+    synchronized void save(Ride r) throws JSONException { if (!r.ended) put(getWritableDatabase(), r.full(), LIVE, false); }
 
-    private static String text(File f) throws IOException { return new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8); }
+    synchronized void finish(Ride r) throws Exception {
+        r.ended = true; put(getWritableDatabase(), r.full(), DONE, false);
+        if (tcx != null) try { write(new File(tcx, r.startedAt + ".tcx"), tcx(r)); } catch (IOException e) { Log.w("RedRock", "tcx", e); }   // the ride itself is already safe
+    }
+
+    /** Drops a ride too short to keep. */
+    synchronized void discard(Ride r) { r.ended = true; getWritableDatabase().delete("rides", "id=?", arg(r.startedAt)); }
+
+    /** keepMark leaves a small marker until the companion has deleted its copy too. */
+    synchronized void delete(long id, boolean keepMark) {
+        if (keepMark) {
+            ContentValues v = new ContentValues(); v.put("state", DELETED); v.put("synced", 0); v.put("summary", "{}"); v.put("doc", "{}");
+            getWritableDatabase().update("rides", v, "id=?", arg(id));
+        } else getWritableDatabase().delete("rides", "id=?", arg(id));
+        if (tcx != null) new File(tcx, id + ".tcx").delete();
+    }
+
+    /** The ride that was being recorded when the app last stopped, with "updated" added, or null. */
+    synchronized JSONObject unfinished() throws JSONException {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT doc, updated FROM rides WHERE state=" + LIVE + " ORDER BY id DESC LIMIT 1", null)) {
+            return c.moveToFirst() ? new JSONObject(c.getString(0)).put("updated", c.getLong(1)) : null;
+        }
+    }
+
+    String read(long id) throws Exception { return calories(new JSONObject(doc(id))).toString(); }
+
+    String doc(long id) throws IOException {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT doc FROM rides WHERE id=? AND state<>" + DELETED, arg(id))) {
+            if (!c.moveToFirst()) throw new IOException("no ride " + id);
+            return c.getString(0);
+        }
+    }
+
+    JSONArray list() {
+        JSONArray out = new JSONArray();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT summary FROM rides WHERE state=" + DONE + " ORDER BY id DESC", null)) {
+            while (c.moveToNext()) try { out.put(calories(new JSONObject(c.getString(0)))); } catch (JSONException e) { Log.w("RedRock", "summary", e); }
+        }
+        return out;
+    }
+
+    /** {id, state} of finished and deleted rides the companion does not have yet. */
+    long[][] unsynced() {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT id, state FROM rides WHERE synced=0 AND state<>" + LIVE + " ORDER BY id", null)) {
+            long[][] out = new long[c.getCount()][];
+            while (c.moveToNext()) out[c.getPosition()] = new long[]{c.getLong(0), c.getLong(1)};
+            return out;
+        }
+    }
+    synchronized void synced(long id, int state) {
+        if (state == DELETED) { getWritableDatabase().delete("rides", "id=? AND state=" + DELETED, arg(id)); return; }
+        ContentValues v = new ContentValues(); v.put("synced", 1); getWritableDatabase().update("rides", v, "id=? AND state=" + state, arg(id));
+    }
+
+    /** Adds rides from a backup. Rides already here, deleted ones included, are left alone. Returns how many were added. */
+    synchronized int restore(JSONArray docs) throws JSONException {
+        SQLiteDatabase db = getWritableDatabase(); int n = 0;
+        db.beginTransaction();
+        try {
+            for (int i = 0; i < docs.length(); i++) {
+                JSONObject d = docs.getJSONObject(i);
+                try (Cursor c = db.rawQuery("SELECT 1 FROM rides WHERE id=?", arg(d.getLong("id")))) { if (c.moveToFirst()) continue; }
+                put(db, d, DONE, true); n++;
+            }
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+        return n;
+    }
+
+    private static String[] arg(long id) { return new String[]{String.valueOf(id)}; }
 
     /** Adds calories. The weight is the one saved with the ride (today's weight for rides older than that field);
      *  the equation follows the rider's current setting, so choosing it later corrects every past ride. */
@@ -43,22 +147,6 @@ final class Store {
         String u = o.optString("user", ""); double sec = o.optDouble("t", 0), kg = o.optDouble("kg", 0);
         if (!(kg > 0)) try { kg = Double.parseDouble(prefs.getString("kg_" + u, prefs.getString("kg", "79.4"))); } catch (NumberFormatException e) { kg = 79.4; }
         return o.put("kcal", Calories.total(o.optDouble("kj", 0) * 1000, sec, kg, prefs.getString("sex_" + u, ""))).put("restKcal", Calories.resting(sec, kg));
-    }
-
-    JSONArray list() {
-        File[] f = dir.listFiles((d, n) -> n.endsWith(".json"));
-        JSONArray out = new JSONArray(); if (f == null) return out;
-        Arrays.sort(f, (a, b) -> b.getName().compareTo(a.getName()));
-        for (File x : f) try {
-            String key = x.getName() + "@" + x.lastModified() + ":" + x.length(), s = SUMMARIES.get(key);
-            if (s == null) {
-                JSONObject o = new JSONObject(text(x));
-                for (String k : new String[]{"w", "c", "r", "h", "steps"}) o.remove(k);
-                SUMMARIES.put(key, s = o.toString());
-            }
-            out.put(calories(new JSONObject(s)));
-        } catch (Exception ignored) { }
-        return out;
     }
 
     private static void write(File f, String s) throws IOException {

@@ -54,6 +54,10 @@ final class BikeUsb {
 
     void start() { if (running) return; running = true; ctx.registerReceiver(perm, new IntentFilter(PERM)); new Thread(this::loop, "bike-usb").start(); }
     void stop() { running = false; try { ctx.unregisterReceiver(perm); } catch (IllegalArgumentException ignored) { } }
+    private volatile long simUntil;
+    /** Pretend readings for a while, for testing a tablet that is not on a bike. Real hardware always wins. */
+    void simulate(int seconds) { simUntil = SystemClock.elapsedRealtime() + seconds * 1000L; }
+    boolean simulating() { return SystemClock.elapsedRealtime() < simUntil && find() == null; }
     boolean live() { return at != 0 && SystemClock.elapsedRealtime() - at < 2000; }
 
     private UsbDevice find() {
@@ -69,6 +73,11 @@ final class BikeUsb {
                 try { new BikeSerial(ctx).run(() -> running, (w, c, r) -> { watts = w; rpm = c; resistance = knob = r; at = SystemClock.elapsedRealtime(); limiter.cancel(); listener.onReading(w, c, r); }); }
                 catch (Exception e) { error = "Bike link dropped, reconnecting"; Log.w("RedRock", "serial " + e.getMessage()); SystemClock.sleep(1000); }
                 continue;
+            }
+            if (dev == null && simulating()) {
+                double t = SystemClock.elapsedRealtime() / 1000.0; error = "";
+                watts = (float) (150 + 40 * Math.sin(t / 7)); rpm = (int) (85 + 5 * Math.sin(t / 5)); resistance = knob = 42; at = SystemClock.elapsedRealtime();
+                listener.onReading(watts, rpm, resistance); SystemClock.sleep(90); continue;
             }
             if (dev == null) { error = "Bike controller not found"; SystemClock.sleep(1500); continue; }
             if (!um.hasPermission(dev)) {

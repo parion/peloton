@@ -3,3 +3,7 @@ signing.ks
 bike-before.txt
 *.apk
 backups/
+web/node_modules/
+web/dist/
+companion/data/
+__pycache__/

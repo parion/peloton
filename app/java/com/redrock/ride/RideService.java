@@ -29,6 +29,9 @@ public class RideService extends Service {
     PowerBroadcast cast;
     WifiTrainer wifi;
     Store store;
+    Backup backup;
+    volatile String[] hudText;   // {value, label} from the running session, for the floating bar
+    private final java.util.concurrent.ExecutorService disk = java.util.concurrent.Executors.newSingleThreadExecutor();
     volatile Ride ride;
     private final Handler main = new Handler(Looper.getMainLooper());
     private WindowManager wm;
@@ -53,7 +56,8 @@ public class RideService extends Service {
             if (r != null) {
                 r.hr(hr != null && hr.live() ? hr.bpm : 0);   // record this second's heart rate
                 int before = r.n; r.second();
-                if (r.n != before && r.n % 60 == 0) save(r, false);
+                if (r.n != before && r.n % 10 == 0) disk.execute(() -> save(r, false));
+                if (r.n != before && r.session != null && MainActivity.live != null) MainActivity.live.js("window.PelotonOS&&PelotonOS.tick()");   // drives the session behind other apps too, where the page's own timers are slowed
             }
             boolean active = r != null || (link.live() && link.rpm > 0) || (audio != null && audio.isMusicActive());
             applyAwake(active);   // keep the screen on while riding or playing; let it sleep (system 10-min timeout) only when idle
@@ -69,7 +73,8 @@ public class RideService extends Service {
         startForeground(1, new Notification.Builder(this, "ride").setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("Red Rock is reading your bike").build());
         wm = getSystemService(WindowManager.class);
         audio = getSystemService(android.media.AudioManager.class);
-        store = new Store(this);
+        store = Store.get(this); backup = new Backup(this, store);
+        recover();
         hudScale = getSharedPreferences("hud", MODE_PRIVATE).getFloat("scale", hudScale);
         link = new BikeUsb(this, (w, c, r) -> { Ride x = ride; if (x != null) x.reading(w, c, r); });
         // The heart-rate switch picks one job: on (default) = read the strap, off = broadcast the trainer to ROUVY.
@@ -116,6 +121,10 @@ public class RideService extends Service {
             getSharedPreferences("cfg", MODE_PRIVATE).edit().putString("pc_name", n == null ? "" : n).putString("pc_uuid", i.getStringExtra("pc_uuid")).apply();
             Log.i("RedRock", "computer set: " + n);
         }
+        if (i != null && i.hasExtra("fake_bike")) link.simulate(Math.min(3600, i.getIntExtra("fake_bike", 0)));   // pretend readings for this many seconds, only without a bike
+        if (i != null && i.getStringExtra("backup_url") != null) backup.pair(i.getStringExtra("backup_url"), i.getStringExtra("backup_key"));
+        if (i != null && i.hasExtra("backup")) backup.now();
+        if (i != null && i.hasExtra("restore") && ride == null) backup.restore(() -> { MainActivity m = MainActivity.live; if (m != null) m.js("location.reload()"); });
         if (i != null && i.hasExtra("trainer_on")) setTrainer(i.getIntExtra("trainer_on", 0) != 0);
         if (i != null && i.hasExtra("hr_on")) setHr(i.getIntExtra("hr_on", 1) != 0);
         if (i != null && i.hasExtra("selftest")) trainer.selfTest(i.getIntExtra("selftest", 10));   // send sample numbers to ROUVY for a few seconds
@@ -125,7 +134,7 @@ public class RideService extends Service {
         return START_STICKY;
     }
     @Override public IBinder onBind(Intent i) { return null; }
-    @Override public void onDestroy() { live = null; Ride r = ride; if (r != null) save(r, true); main.removeCallbacksAndMessages(null); unregisterReceiver(wake); link.stop(); hr.stop(); cast.stop(); wifi.stop(); trainer.stop(); showHud(false); super.onDestroy(); }
+    @Override public void onDestroy() { live = null; Ride r = ride; if (r != null) save(r, false); disk.shutdown(); backup.stop(); main.removeCallbacksAndMessages(null); unregisterReceiver(wake); link.stop(); hr.stop(); cast.stop(); wifi.stop(); trainer.stop(); showHud(false); super.onDestroy(); }
 
     /** Wi-Fi trainer switch, kept across restarts. */
     synchronized void setTrainer(boolean on) {
@@ -147,9 +156,20 @@ public class RideService extends Service {
         try { return Integer.parseInt(p.getString("hrmax_" + p.getString("user", ""), "190")); } catch (NumberFormatException e) { return 190; }
     }
 
+    /** A ride was being recorded when the app stopped. Pick it up, paused, if that was just now; otherwise save it as it was. */
+    private void recover() {
+        try {
+            for (JSONObject o; (o = store.unfinished()) != null; ) {
+                Ride r = new Ride(o);
+                if (ride == null && System.currentTimeMillis() - o.getLong("updated") < 15 * 60000) { r.paused = true; ride = r; Log.i("RedRock", "picked up the ride at second " + r.n); return; }
+                if (r.n < MIN_SECONDS) store.discard(r); else store.finish(r);
+            }
+        } catch (Exception e) { Log.e("RedRock", "recover", e); }
+    }
+
     void setDefaults(String json) { defaults = json; }
 
-    synchronized void begin(String json) throws JSONException { if (ride == null) ride = new Ride(new JSONObject(json)); }
+    synchronized void begin(String json) throws JSONException { if (ride == null) { hudText = null; ride = new Ride(new JSONObject(json).put("sim", link.simulating())); } }
 
     /** Bar button: start a free ride, or pause and resume the current one. */
     void toggle() {
@@ -185,10 +205,10 @@ public class RideService extends Service {
 
     /** Ends the ride. Returns the saved id, or 0 when it was too short to keep. */
     synchronized long end() {
-        Ride r = ride; ride = null;
+        Ride r = ride; ride = null; hudText = null;
         if (r == null) return 0;
-        if (r.n < MIN_SECONDS) { store.delete(r.startedAt); return 0; }
-        save(r, true); return r.startedAt;
+        if (r.n < MIN_SECONDS) { store.discard(r); return 0; }
+        save(r, true); backup.now(); return r.startedAt;
     }
 
     private void save(Ride r, boolean done) {
@@ -202,7 +222,7 @@ public class RideService extends Service {
             boolean ok = link.live(); Ride r = ride;
             JSONObject o = new JSONObject().put("live", ok).put("error", link.error)
                 .put("w", ok ? Math.round(link.watts) : 0).put("c", ok ? link.rpm : 0).put("r", ok ? link.resistance : 0)
-                .put("mph", ok ? mph(link.watts) : 0).put("app", trainer.wifi || trainer.ble).put("trainerOn", trainerOn).put("hrOn", hrOn).put("hr", hrOn && hr != null && hr.live() ? hr.bpm : 0);
+                .put("hrDev", hr != null && hr.linkedTo()).put("mph", ok ? mph(link.watts) : 0).put("app", trainer.wifi || trainer.ble).put("trainerOn", trainerOn).put("hrOn", hrOn).put("hr", hrOn && hr != null && hr.live() ? hr.bpm : 0);
             if (r != null) {
                 JSONObject s = r.summary(); JSONObject st = r.step();
                 s.put("paused", r.paused).put("still", r.still).put("planned", r.planned()).put("last", r.n > 0 ? r.w[r.n - 1] : 0);

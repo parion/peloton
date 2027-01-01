@@ -1,19 +1,36 @@
 # Modules
 
-A module is a folder `app/assets/modules/<id>/` with a `module.js`. It gets a dock tile and a full screen. The build finds it by itself.
+Write a `Module` (see `web/src/kernel/types.ts`) and add it to the list in `web/src/main.ts`. Two kinds:
 
-```js
-PelotonOS.register({
-  id: 'my-module',              // same as the folder: a-z, 0-9 and -
-  name: 'My module',
-  icon: '<path d="..."/>',      // optional, drawn in a 24 x 24 SVG with a stroke
-  open(el, api) {},             // fill el with your screen
-  data(state) {},               // about 5 times a second while open
-  close() {},                   // stop your timers here
-});
-```
+- **Screen**: a dock tile that opens a screen. Example: `modules/gauges.ts`.
+- **Session**: a card that starts a ride it controls. Example: `modules/pack/`.
 
-- `state`: `live`, `w` (watts), `c` (cadence), `r` (resistance), `mph`, `hr`, and `ride` while one is in progress.
-- `api`: `state()`, `rider()`, `rides()`, `home()`, `startRide()`, `pref(key)`, `setPref(key, value)`. Preferences are kept per module.
+## What a module gets
 
-Modules are trusted code in the same page as the app, not a sandbox. Only add ones you have read. Target Chrome 91, the bike's web engine. Example: `modules/gauges`.
+It lists what it needs, and its `api` has only that:
+
+| Need | Gives |
+|---|---|
+| always | `state()`, `rider()`, `home()` |
+| `history` | `history.list()` and `history.load(id)`, without pretend rides |
+| `storage` | `storage.get` and `storage.set`, separate for each module |
+| `start` | `start(name, config)`, which starts a ride run by the module's session |
+
+This keeps modules tidy. It is not a security wall: modules run in the same page, so only add code you have read.
+
+## Sessions
+
+`init(config)` gives the first state, `step(state, sample, config)` the next one each second, `frame` what to show and `result` the summary lines. `step` must be pure: no clock, no random numbers, no storage, and no changes to the state it was given. Raise `version` when saved rides would play out differently.
+
+Write the logic in a file without screen code, and test it like `web/test/pack.test.ts` does.
+
+## Trying it
+
+`scripts/build.sh` in the container, then `python3 sim/serve.py`. Useful addresses:
+
+- `http://localhost:8000/?seed=1` starts with twelve made-up rides
+- `http://localhost:8000/?seed=1&rpm=85&speed=20` pedals, twenty times faster
+
+On a tablet that is not on a bike, this gives ten minutes of pretend pedalling. Those rides never count as history:
+
+`adb shell am startservice -n com.redrock.ride/.RideService --ei fake_bike 600`

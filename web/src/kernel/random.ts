@@ -1,0 +1,5 @@
+/** Repeatable random numbers in 0..1 (mulberry32). Draw from it while planning a session, never inside step(). */
+export function random(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}

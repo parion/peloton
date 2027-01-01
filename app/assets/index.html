@@ -116,6 +116,16 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 #road .lane{position:absolute;left:36px;right:64px;height:50%}#road .lane+.lane{top:50%}
 .rr{position:absolute;top:50%;left:0;width:54px;height:54px;margin:-27px 0 0 -27px;transition:left 1s linear}.rr .av{width:54px;height:54px;box-shadow:0 0 0 3px rgba(255,248,244,.6)}#rrMe{z-index:1}#rrMe .av{box-shadow:0 0 0 4px var(--ember)}#rrGh .av{opacity:.75}
 .rr span{position:absolute;left:66px;top:50%;transform:translateY(-50%);white-space:nowrap;font-size:18px;font-weight:500}.rr.flip span{left:auto;right:66px}
+/* riders around you, in metres: behind on the left, ahead on the right */
+#field{position:absolute;left:0;right:0;bottom:0;height:136px;display:none;background:linear-gradient(rgba(38,30,34,.86),rgba(20,15,19,.94));border-top:3px solid rgba(255,248,244,.75)}
+.packed #field{display:block}.packed #trace{display:none}
+#field::before{content:"";position:absolute;left:0;right:0;top:50%;height:3px;margin-top:-1px;background:repeating-linear-gradient(90deg,var(--gold) 0 34px,transparent 34px 62px);opacity:.6}
+#field u{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:var(--ember);color:#35130a;display:grid;place-items:center;font-weight:600;text-decoration:none;z-index:1}
+.fr{position:absolute;top:50%;width:150px;margin-left:-75px;text-align:center;transition:left 1s linear}.fr i{position:absolute;left:50%;top:-9px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--ink)}
+.fr b,.fr span{position:absolute;left:0;right:0;font-size:15px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fr b{top:-62px;font-weight:500}.fr span{top:-44px;color:var(--soft)}.fr.low b{top:25px}.fr.low span{top:43px}.fr.far{opacity:.5}.fr.far b,.fr.far span{display:none}
+.modicon{margin-top:auto!important}.modicon svg.i{width:84px;height:84px;stroke-width:1.2}
+.packset{display:flex;gap:24px;margin-top:28px;align-items:flex-start}.packset .pcard{flex:1;padding:28px 30px}.packset .seg{margin-bottom:16px;width:max-content;max-width:100%}.packset .seg button{padding:0 13px;font-size:15px}.packset h2{font:300 32px/1.2 sans-serif-light,sans-serif}.packset p{color:var(--soft);font-size:18px;margin:8px 0 24px}.packset .btn{width:100%}
+.packset ol{list-style:none;margin-top:14px}.packset li{display:flex;justify-content:space-between;padding:9px 0;font-size:18px;border-top:1px solid rgba(255,240,232,.16)}.packset li b{font-weight:500}.packset li span{color:var(--soft)}
 /* celebrations */
 .fx{position:fixed;inset:0;width:100%;height:100%;z-index:10;pointer-events:none}
 #party{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(20,10,12,.88)}#party h2{font:300 56px/1.1 sans-serif-light,sans-serif;margin-top:30px}#party p{font-size:22px;color:var(--soft);margin:10px 0 28px}#party .btn{flex:none;width:240px}
@@ -178,9 +188,10 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
   </div>
   <div class="facts"><div><b id="fK">0</b><span>kJ work</span></div><div><b id="fMi">0.0</b><span>miles</span></div><div><b id="fMph">0</b><span>mph</span></div><div><b id="fA">0</b><span>avg watts</span></div><div><b id="fHr">&ndash;</b><span>heart rate</span></div></div>
   <div id="road"><div class="lane"><div class="rr" id="rrMe"><img class="av" alt=""><span>You</span></div></div><div class="lane"><div class="rr" id="rrGh"><img class="av" alt=""><span></span></div></div><i class="fin"></i></div>
+  <div id="field"><u>You</u></div>
 </main>
 
 <main class="screen" id="sum"></main><main class="screen" id="hist"></main><main class="screen" id="prog"></main>
 <div id="veil"></div>
 <div class="screen" id="mod"><div class="top"><h1 id="modTitle"></h1><button class="pill glass press" data-do="home">Home</button></div><div id="modBody"></div></div>
-<script src="setup.js"></script><script src="app.js"></script><script src="modules/index.js"></script><script src="modules/host.js"></script></body></html>
+<script src="setup.js"></script><script src="app.js"></script><script src="os.js"></script></body></html>

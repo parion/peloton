@@ -35,18 +35,12 @@ public class Build {
         System.out.println("Built build/redrock.apk (" + Files.size(out.resolve("redrock.apk")) / 1024 + " KB)");
     }
 
-    /** Copies app/assets and adds modules/index.js, the list of module folders. sim/serve.py does the same for the browser. */
+    /** app/assets plus the bundled modules from web/. */
     static void stageAssets(Path to) throws IOException {
-        Path from = Path.of("app/assets"); List<String> ids = new ArrayList<>();
-        try (Stream<Path> w = Files.walk(from)) {
-            for (Path p : w.sorted().toList()) {
-                Path t = to.resolve(from.relativize(p).toString());
-                if (Files.isDirectory(p)) { Files.createDirectories(t); continue; }
-                Files.copy(p, t);
-                if (p.getFileName().toString().equals("module.js")) ids.add("\"" + p.getParent().getFileName() + "\"");
-            }
-        }
-        Files.writeString(to.resolve("modules/index.js"), "window.MODULES=[" + String.join(", ", ids) + "];\n");
+        Path from = Path.of("app/assets"), os = Path.of("web/dist/os.js");
+        if (!Files.exists(os)) { System.err.println("Missing " + os + ". Use scripts/build.sh."); System.exit(1); }
+        try (Stream<Path> w = Files.walk(from)) { for (Path p : w.sorted().toList()) { Path t = to.resolve(from.relativize(p).toString()); if (Files.isDirectory(p)) Files.createDirectories(t); else Files.copy(p, t); } }
+        Files.copy(os, to.resolve("os.js"));
     }
 
     /** Runs the tests that need no Android device:  java Build.java test */

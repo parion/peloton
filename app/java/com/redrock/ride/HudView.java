@@ -58,7 +58,9 @@ final class HudView extends View {
         metric(c, 656, String.valueOf(svc.link.resistance), "resistance", 0xFFFFFFFF);
         metric(c, 800, String.valueOf(Math.round(svc.mph(svc.link.watts))), "mph", 0xFFFFFFFF);
         JSONObject s = null; try { if (r != null) s = r.step(); } catch (JSONException ignored) { }
-        if (s != null) metric(c, 944, s.optInt("target") + " W", time(s.optInt("left")) + " left", ZONE[zone(s.optInt("target"), ftp)]);
+        String[] x = svc.hudText;   // what the running session wants to show
+        if (r != null && x != null) metric(c, 944, x[0], x[1], 0xFFFFC44D);
+        else if (s != null) metric(c, 944, s.optInt("target") + " W", time(s.optInt("left")) + " left", ZONE[zone(s.optInt("target"), ftp)]);
         else metric(c, 944, String.format(Locale.US, "%.0f", r == null ? 0 : r.joules / 1000), "kJ", 0xFFFFFFFF);
     }
 
