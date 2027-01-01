@@ -9,6 +9,7 @@ Switchback: an Android home screen and ride-session system for the Peloton Bike+
 | Everything: types, tests, bundle, APK | `scripts/build.sh` | container |
 | Types / web tests / bundle | `npm --prefix web run check` / `test` / `bundle` | container |
 | Resistance limiter and USB protocol tests | `java Build.java test` (wipes `build/`) | container |
+| Database, crash recovery and service tests on pretend Android | `java Build.java android [StoreTest]`, after `.devcontainer/test-libs.sh` | container |
 | Screen tests in Chromium, needs the bundle | `npm --prefix web run screens` | container |
 | A recording from the bike as a table | `java Build.java replay test/captures/NAME.txt` | container |
 | Companion tests | `python3 companion/test_server.py` | container |
@@ -16,14 +17,14 @@ Switchback: an Android home screen and ride-session system for the Peloton Bike+
 | Install on the bike | `scripts/deploy.sh` | host |
 | Record the bike's USB traffic | `scripts/record-bike.sh [seconds] [name]` | host |
 
-There is no Gradle: `Build.java` calls aapt2, javac, d8 and apksigner itself. A first build takes about a minute (x86-64 container).
+There is no Gradle: `Build.java` calls aapt2, javac, d8 and apksigner itself. `scripts/build.sh` takes about two minutes (x86-64 container).
 
 ## Map
 
 - `app/java/com/redrock/ride`: the core. `RideService` owns the ride, sensors and floating bar, and takes adb commands. `MainActivity` hosts the WebView and the `window.Bike` bridge. `BikeUsb` opens the Bike+ controller, `BikeWire` is the protocol on it (plain Java, tested), `BikeTape` records it, `BikeSerial` to the original Bike. `ResLimiter` guards the motor. `Store` is SQLite.
 - `web/src`: TypeScript, bundled to `web/dist/os.js`. `kernel` runs sessions, `modules` are features, `shell` is the screens.
 - `app/assets`: HTML, CSS and the older `app.js`. Move code out of it rather than adding to it; `kernel/legacy.ts` is the boundary.
-- `test`: Java tests without Android. `Replay` plays recordings from the bike back as if it were the controller; every `.txt` in `test/captures` is tested. `scripts/mask_tape.py` takes the serial numbers out, so never commit a tape that skipped it. `web/screens`: the real screens in Chromium.
+- `test`: Java tests without Android. `Replay` plays recordings from the bike back as if it were the controller; every `.txt` in `test/captures` is tested. `scripts/mask_tape.py` takes the serial numbers out, so never commit a tape that skipped it. `web/screens`: the real screens in Chromium. `test/android`: the database and `RideService` on Robolectric, an Android 10 that runs in Java. Its libraries are listed with checksums in `.devcontainer/test-libs.txt`, are for tests only and never go into the apps.
 - `sim`: pretend bike for the browser. `companion`: ride backup server, Python standard library only.
 
 ## Rules
@@ -31,7 +32,7 @@ There is no Gradle: `Build.java` calls aapt2, javac, d8 and apksigner itself. A 
 1. All resistance goes through `ResLimiter` (max 90, +3 / -10 per 500 ms). Never bypass or loosen it: a rider is on the other end.
 2. `Session.step()` is pure: no clock, randomness, storage or mutation. Put random choices and history in the config. Raise `Session.version` when old rides would replay differently.
 3. Keep these in step: `Ride.speed` (Java), `web/src/kernel/physics.ts` and the copy in `sim/bike.js`; and every `Bridge` method in `MainActivity` with its twin in `sim/bike.js` and its type in `legacy.ts`.
-4. Change stored formats only with their version: `Ride.VERSION`, `Store.DB_VERSION` (add an `onUpgrade` step, never edit an old one). Module ids never change.
+4. Change stored formats only with their version: `Ride.VERSION`, `Store.DB_VERSION` (add an `onUpgrade` step, never edit an old one; `StoreTest` opens a version 1 database and compares the tables). Module ids never change.
 5. Do not rename the stand-in classes under `android/support/v4` and `org/schabi/newpipe`; other apps look them up by name.
 6. `playwright-core` in `web/package.json` and `PLAYWRIGHT` in the Dockerfile must be the same version.
 7. The bundle targets Chrome 91, the Java targets release 11 and min SDK 26.

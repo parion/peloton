@@ -30,6 +30,11 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
 ARG PLAYWRIGHT=1.66.1
 RUN set -eux; npx -y "playwright-core@${PLAYWRIGHT}" install --with-deps --only-shell chromium; chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH"; rm -rf /var/lib/apt/lists/*; npm cache clean --force
 
+# Robolectric and its Android 10, for the tests in test/android
+ENV TEST_LIBS=/opt/test-libs
+COPY test-libs.sh test-libs.txt /tmp/libs/
+RUN bash /tmp/libs/test-libs.sh; chmod -R a+rX "$TEST_LIBS"; rm -r /tmp/libs
+
 # Coding agents. Sign in inside the container: no account or key from the host is copied in.
 ARG CLAUDE_CODE=2.1.358
 ARG PASEO=0.23.2
