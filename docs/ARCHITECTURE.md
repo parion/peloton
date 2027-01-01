@@ -34,7 +34,7 @@ To check smoothness on the tablet, compare the times frames reach the display (`
 
 ## Music
 
-`Music.java` links to Metrolist through Android's own media interfaces: a media session for what is playing and the buttons, and the library it offers to car screens for browsing. `Library.java` does the browsing and is shared with videos. Search uses the second channel of Android's old media library; `android/support/v4` holds the two small classes that needs, and their names must not change. Covers reach the page as `https://art.local/...`, answered inside the app. Any other player, such as a video in NewPipe, shows up in the small player too.
+`Music.java` links to Metrolist through Android's own media interfaces: a media session for what is playing and the buttons, and the library it offers to car screens for browsing. `Library.java` does the browsing and is shared with videos. Search uses the second channel of Android's old media library; `android/support/v4` holds the two small classes that needs, and their names must not change. Covers reach the page as `https://art.local/...`, answered inside the app. Any other player, such as a video in NewPipe, shows up in the small player too. For a video player its second button opens that app in place of skipping.
 
 `web/src/shell/music.ts` draws the screen, the small player and the wave. Folder names such as `auto:home` belong to Metrolist, so look there first if a shelf goes empty after an update. `?music=off` and `?music=none` show the empty states in the simulator.
 
@@ -44,7 +44,7 @@ A ride keeps which song played when (`songs` in the ride document), with the str
 
 ## Videos
 
-`Video.java` links to NewPipe. Its car library gives the history, playlists and search, but playing from there is sound only. So a video is opened by address in NewPipe's own player, with the extras its `MainActivity.handleIntent` reads (`org/schabi/newpipe/extractor/StreamingService.java` is a stand-in for the class of one of them; its name must not change). NewPipe starts a video by itself only when it has no other player open, so the old one is closed first. Entries in the history and in playlists have no address: `tube.ts` reads the video's id from its picture. In a playlist, `Video.java` starts the next one when one ends, unless our own screens are in front.
+The video screen has a menu for the app being browsed. Nuvio offers nothing to browse from outside yet, so there the screen only opens it. `Video.java` links to NewPipe. Its car library gives the history, playlists and search, but playing from there is sound only. So a video is opened by address in NewPipe's own player, with the extras its `MainActivity.handleIntent` reads (`org/schabi/newpipe/extractor/StreamingService.java` is a stand-in for the class of one of them; its name must not change). NewPipe starts a video by itself only when it has no other player open, so the old one is closed first. Entries in the history and in playlists have no address: `tube.ts` reads the video's id from its picture. In a playlist, `Video.java` starts the next one when one ends, unless our own screens are in front.
 
 ## Streak
 

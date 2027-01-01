@@ -8,7 +8,7 @@ export interface Workout { test?: [number, number]; name: string; sub: string; s
 interface Bike {
   state(): string; ride(id: string): string; pref(k: string): string; setPref(k: string, v: string): void;
   since(n: number): string; session(): string; hud(value: string, label: string): void;
-  hr(on: boolean): void; hrSearch(on: boolean): void; hrFound(): string; backup(): string; nudge(by: number): void;
+  open(pkg: string): boolean; hr(on: boolean): void; hrSearch(on: boolean): void; hrFound(): string; backup(): string; nudge(by: number): void;
   music(): string; musicDo(what: string, arg: string): void; musicBrowse(id: string): void; musicFind(words: string): void; musicAccess(): void; songArt(id: string): string;
   videoBrowse(id: string): void; videoFind(words: string): void; videoPlay(list: string, i: number): void; videoPage(kind: string, url: string, title: string): void; videoBack(): void;
 }
@@ -40,6 +40,7 @@ export const legacy = {
   show: (s: string) => show(s), sheet: (h?: string) => sheet(h), beep: (hz: number) => beep(hz), startWith: (o: object) => startWith(o), esc,
   riders: () => USERS, photo: () => U().photo, week: (u: string) => week(u), goal: (u: string) => goalOf(u), workouts: () => W, profile: (c: HTMLCanvasElement, w: Workout) => profile(c, w),
   otherMedia: () => media().filter((a: { pkg?: string }) => a.pkg !== 'org.schabi.newpipe' && a.pkg !== 'com.metrolist.music').map(appBtn).join(''),
+  hasApp: (pkg: string) => media().some((a: { pkg?: string }) => a.pkg === pkg),
   mediaTiles: () => media().map(appBtn).join('') || '<p class="note">No video apps yet.</p>',
   heartZone: (b: number) => HZN[hzone(b, hrMax)] ?? 'bpm', powerZone: (w: number, f: number) => { const z = zone(w, f); return (ZN[z < 0 ? 6 : z] ?? '').toLowerCase(); },
 };

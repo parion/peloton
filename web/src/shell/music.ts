@@ -8,7 +8,7 @@ import { still } from './motion.ts';
 import { from, powerSong, powerSongs, shuffle } from './power.ts';
 
 /** The music screen, the small player in the bar and the wave above the bar. Metrolist does the playing; Music.java is the link. */
-interface Song { title: string; artist: string; own: boolean; video?: boolean; playing: boolean; wait: boolean; dur: number; at: number; when: number; art: string; tint: string; can: Record<string, unknown> }
+interface Song { title: string; artist: string; own: boolean; video?: boolean; app?: string; watch?: boolean; playing: boolean; wait: boolean; dur: number; at: number; when: number; art: string; tint: string; can: Record<string, unknown> }
 export interface State { tube?: boolean; installed?: boolean; allowed?: boolean; vol?: number; song?: Song }
 type Tab = 'you' | 'library' | 'search';
 const TABS: [Tab, string][] = [['you', 'For you'], ['library', 'Library'], ['search', 'Search']];
@@ -22,7 +22,9 @@ const box = <T extends HTMLElement>(s: string) => el<T>('#music ' + s);
 /** The card on the left is the same on the music and the video screen. */
 const side = () => legacy.screen() === 'video' ? '#video' : isOpen() ? '#music' : '';
 export const player = () => now;
-export const playing = () => now.song ? now.song.video ? 'video' : 'music' : '';
+export const playing = () => now.song ? now.song.watch ? 'video' : 'music' : '';
+/** Back to the app that plays. NewPipe goes straight back to its picture. */
+export const openPlaying = () => { const s = now.song; if (s?.video) bike.videoBack(); else if (s?.app) bike.open(s.app); };
 
 /* ---- asking Metrolist ---- */
 const lists = new Lists(id => { if (id.startsWith('find:')) bike.musicFind(id.slice(5)); else bike.musicBrowse(id); }, () => { if (isOpen()) library(); });
@@ -85,8 +87,8 @@ const go = (f: () => void) => { f(); box('.mbody').scrollTop = 0; library(); };
 export function nowCard(): void {
   const at = side(); if (!at) return;
   const s = now.song, c = el(at + ' .now'), tv = at === '#video'; c.style.backgroundColor = s?.tint ?? ''; c.classList.toggle('none', !s);
-  const html = s ? `${s.video ? cover(s, 'wide', 'play') : cover(s, 'huge')}<b class="mt">${esc(s.title)}</b><span class="ma">${esc(s.artist)}</span>
-    ${s.video ? `<button class="press full" data-vid="back">${icon('full')}Full screen</button>` : ''}
+  const html = s ? `${s.watch ? cover(s, 'wide', 'play') : cover(s, 'huge')}<b class="mt">${esc(s.title)}</b><span class="ma">${esc(s.artist)}</span>
+    ${s.watch ? `<button class="press full" data-vid="back">${icon('full')}Full screen</button>` : ''}
     <div class="seek"><svg viewBox="0 0 248 36" aria-hidden="true"><path class="rest"/><path class="done"/><circle r="8"/></svg><div><span></span><span></span></div></div>
     <div class="mc"><button class="press" data-mus="prev" aria-label="Previous">${icon('prev')}</button><button class="press pl" data-mus="toggle" aria-label="${s.playing ? 'Pause' : 'Play'}">${icon(s.playing ? 'pause' : 'go')}</button><button class="press" data-mus="next" aria-label="Next">${icon('next')}</button></div>
     <div class="mc sm">${s.can.TOGGLE_LIKE ? `<button class="press${liked(s) ? ' on' : ''}" data-mus="like" aria-label="Like">${icon('heart')}</button>` : '<i></i>'}<button class="press" data-mus="quieter" aria-label="Quieter">${icon('minus')}</button><i class="vol"><u style="width:${Math.round((now.vol ?? 0) * 100)}%"></u></i><button class="press" data-mus="louder" aria-label="Louder">${icon('plus')}</button></div>`
@@ -107,7 +109,7 @@ function progress(): void {
 
 function mini(): void {
   const s = now.song, m = el('#mini'), on = !!s && !side(); m.classList.toggle('on', on); el('#nav').classList.toggle('short', on); if (!on) return;
-  const html = `<button class="press mo" data-os="${playing()}" aria-label="${s!.video ? 'Videos' : 'Music'}">${cover(s!, '', s!.video ? 'play' : 'note')}<div><b>${esc(s!.title)}</b><span>${esc(s!.artist)}</span></div></button><button class="press" data-mus="toggle" aria-label="${s!.playing ? 'Pause the music' : 'Play the music'}">${icon(s!.playing ? 'pause' : 'go')}</button><button class="press" data-mus="next" aria-label="Next song">${icon('next')}</button>`;
+  const html = `<button class="press mo" data-os="${playing()}" aria-label="${s!.watch ? 'Videos' : 'Music'}">${cover(s!, '', s!.watch ? 'play' : 'note')}<div><b>${esc(s!.title)}</b><span>${esc(s!.artist)}</span></div></button><button class="press" data-mus="toggle" aria-label="${s!.playing ? 'Pause the music' : 'Play the music'}">${icon(s!.playing ? 'pause' : 'go')}</button>${s!.watch ? `<button class="press" data-mus="out" aria-label="Open the app that is playing">${icon('out')}</button>` : `<button class="press" data-mus="next" aria-label="Next song">${icon('next')}</button>`}`;
   if (m.dataset.h !== html) { m.dataset.h = html; m.innerHTML = html; }
 }
 
@@ -160,7 +162,7 @@ document.addEventListener('click', e => {
   else if (d.play) { bike.musicDo('id', d.play); t.classList.add('on'); delete box('.mbody').dataset.h; }
   else if (d.open) { const i = lists.find(d.open!); go(() => path.push({ id: d.open!, title: i?.title ?? FOLDERS.find(f => f[0] === d.open)?.[1] ?? '', sub: i?.sub ?? '', art: i?.art ?? '' })); }
   else ({ toggle: () => bike.musicDo(now.song?.playing ? 'pause' : 'play', ''), play: () => bike.musicDo('play', ''), next: () => bike.musicDo('next', ''), prev: () => bike.musicDo('prev', ''), like: () => bike.musicDo('TOGGLE_LIKE', ''),
-    louder: () => bike.musicDo('volume', '1'), quieter: () => bike.musicDo('volume', '-1'), access: () => bike.musicAccess(), back: () => back() } as Record<string, () => void>)[d.mus!]?.();
+    louder: () => bike.musicDo('volume', '1'), quieter: () => bike.musicDo('volume', '-1'), access: () => bike.musicAccess(), back: () => back(), out: openPlaying } as Record<string, () => void>)[d.mus!]?.();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target as Element).id === 'mWords') find((e.target as HTMLInputElement).value); });
 // Dragging along the line moves through the song; the song jumps when the finger lifts
