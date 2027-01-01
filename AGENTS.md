@@ -54,8 +54,8 @@ Avoid `adb reconnect offline`: the host's adb server stopped answering right aft
 
 Installing ends a ride in progress, and `RideService` extras such as `set_res` move the motor. Check that nobody is riding, and ask before installing, rebooting or changing settings.
 
-Peloton's own software is left on deliberately (owner's choice, 2027-01-01). If it interferes, for example by taking the sensors or the home screen, suggest disabling `com.onepeloton.affernetservice` and `com.peloton.activity`. `scripts/restore-peloton.sh` turns them back on, but also resets the home app and reboots.
+Peloton's app (`com.peloton.activity`) and sensor service (`com.onepeloton.affernetservice`) are turned off on the bike (owner's choice, 2027-01-01). Leave them off. `scripts/restore-peloton.sh` turns them back on, but also resets the home app and reboots.
 
 ## Host scripts on a Mac
 
-`install-companion.sh` needs systemd and `pair-companion.sh` needs `ip`, so as written they are Linux only. `deploy.sh`, `pair-companion.sh` and `restore-peloton.sh` compare `wc -w` output as text, which the padding of macOS `wc` probably breaks ("Expected exactly one connected Bike+"). Not tested on a Mac.
+`install-companion.sh` needs systemd and `pair-companion.sh` needs `ip`, so as written they are Linux only (`pair-companion.sh` can do without `ip` if you give it the computer's address). `deploy.sh` and `restore-peloton.sh` should work on a Mac since `fe219cd`, but have not been tested on one.
