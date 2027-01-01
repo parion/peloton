@@ -5,7 +5,10 @@ export interface RideSummary {
   id: number; v?: number; name: string; user: string; t: number; m: number; kj: number; kg: number; ftp: number;
   avgW: number; maxW: number; avgC: number; avgHr: number; maxHr: number; kcal: number; sim?: boolean;
   session?: { id: string; v?: number; cfg?: unknown };
+  songs?: RideSong[];
 }
+/** n seconds of one song from second "at" on. best: its strongest full minute in watts, 0 when it was shorter than that. */
+export interface RideSong { at: number; n: number; id: string; title: string; artist: string; avg: number; best: number }
 export interface RideDoc extends RideSummary { w: number[]; c: number[]; r: number[]; h: number[] }
 
 export interface Rider { id: string; name: string; ftp: number; kg: number; hrMax: number }

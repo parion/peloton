@@ -9,10 +9,17 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
 import java.net.HttpURLConnection;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -50,6 +57,7 @@ final class Backup {
     private void sync() {
         if (!on()) return;
         try {
+            reach();
             for (long[] r : store.unsynced()) {
                 if (r[1] == Store.DELETED) call("DELETE", "/v1/rides/" + r[0], ""); else call("PUT", "/v1/rides/" + r[0], store.doc(r[0]));
                 store.synced(r[0], (int) r[1]);
@@ -64,7 +72,7 @@ final class Backup {
     void restore(Runnable done) {
         worker.execute(() -> {
             try {
-                JSONObject o = new JSONObject(call("GET", "/v1/export", "")), state = o.optJSONObject("state");
+                reach(); JSONObject o = new JSONObject(call("GET", "/v1/export", "")), state = o.optJSONObject("state");
                 int n = store.restore(o.getJSONArray("rides"));
                 if (state != null && state.length() > 0) {
                     SharedPreferences.Editor e = prefs.edit().clear(); JSONArray k = state.names();
@@ -74,6 +82,27 @@ final class Backup {
                 Log.i("RedRock", "restored " + n + " rides"); done.run();
             } catch (Exception e) { error = String.valueOf(e.getMessage()); Log.w("RedRock", "restore: " + e); }
         });
+    }
+
+    /** Makes sure the companion is where we last saw it. If not, calls out to the whole home network, as the router may have given it a new address. */
+    private void reach() throws Exception {
+        URL u = new URL(cfg.getString("backup_url", ""));
+        try (Socket s = new Socket()) { s.connect(new InetSocketAddress(u.getHost(), u.getPort()), 3000); return; } catch (IOException e) { Log.i("RedRock", "companion not at " + u.getHost() + ", looking for it"); }
+        byte[] r = new byte[16]; new SecureRandom().nextBytes(r); String nonce = hex(r); byte[] ask = ("switchback? " + nonce).getBytes(StandardCharsets.UTF_8);
+        try (DatagramSocket s = new DatagramSocket()) {
+            s.setBroadcast(true); s.setSoTimeout(1000);
+            for (int i = 0; i < 3; i++) {
+                s.send(new DatagramPacket(ask, ask.length, InetAddress.getByName("255.255.255.255"), u.getPort()));
+                try {
+                    DatagramPacket p = new DatagramPacket(new byte[200], 200); s.receive(p);
+                    String[] a = new String(p.getData(), 0, p.getLength(), StandardCharsets.UTF_8).split(" ");
+                    if (a.length != 2 || !a[0].matches("\\d{1,5}") || !MessageDigest.isEqual(sign("here\n" + nonce + "\n" + a[0]).getBytes(StandardCharsets.UTF_8), a[1].getBytes(StandardCharsets.UTF_8))) continue;
+                    String url = "http://" + p.getAddress().getHostAddress() + ":" + a[0];
+                    cfg.edit().putString("backup_url", url).apply(); Log.i("RedRock", "companion found at " + url); return;
+                } catch (SocketTimeoutException ignored) { }
+            }
+        }
+        throw new IOException("the companion is not on the network");
     }
 
     private String call(String method, String path, String body) throws Exception {

@@ -1,7 +1,8 @@
-import type { LiveState } from '../kernel/types.ts';
+import type { LiveState, RideSummary } from '../kernel/types.ts';
 import { bike, el, esc, json, legacy } from '../kernel/legacy.ts';
 import { icon } from './icons.ts';
 import { bend, clock, wavePath } from './wave.ts';
+import { from, powerSong, powerSongs, shuffle } from './power.ts';
 
 /** The music screen, the small player in the bar and the wave above the bar. Metrolist does the playing; Music.java is the link. */
 interface Song { title: string; artist: string; own: boolean; playing: boolean; wait: boolean; dur: number; at: number; when: number; art: string; tint: string; can: Record<string, unknown> }
@@ -10,7 +11,7 @@ export interface Item { id: string; title: string; sub: string; art: string; son
 type Tab = 'you' | 'library' | 'search';
 const TABS: [Tab, string][] = [['you', 'For you'], ['library', 'Library'], ['search', 'Search']];
 /** Folder names of Metrolist's car library (AutomotiveMediaLibrary.kt there). */
-const HOME = 'auto:home', HISTORY = 'auto:history', FOLDERS: [string, string][] = [['auto:liked', 'Liked songs'], ['auto:playlists', 'Playlists'], ['auto:albums', 'Albums'], ['auto:artists', 'Artists'], ['auto:top', 'Your top 100'], ['auto:downloads', 'Downloads']];
+const HOME = 'auto:home', HISTORY = 'auto:history', POWER = 'power', FOLDERS: [string, string][] = [[POWER, 'Power songs'], ['auto:liked', 'Liked songs'], ['auto:playlists', 'Playlists'], ['auto:albums', 'Albums'], ['auto:artists', 'Artists'], ['auto:top', 'Your top 100'], ['auto:downloads', 'Downloads']];
 const STARTERS = ['Workout hits', '90s rock', 'Running house', 'Hip hop workout', 'Classic rock', 'Country hits'];
 
 let now: State = {}, tab: Tab = 'you', path: { id: string; title: string; sub: string; art: string }[] = [], words = '', redraw = () => { };
@@ -20,6 +21,7 @@ export const hasSong = () => !!now.song;
 
 /* ---- asking Metrolist ---- */
 function want(id: string): Item[] | null | undefined {
+  if (id === POWER) return power();
   if (!asked.has(id)) {
     if (id.startsWith('find:')) bike.musicFind(id.slice(5)); else bike.musicBrowse(id);
     asked.set(id, window.setTimeout(() => items(id, null), 25000));
@@ -35,33 +37,44 @@ export function items(id: string | null, list: Item[] | null): void {
   if (isOpen()) library();
 }
 
+/** Songs this rider was strongest to, from their own rides. Kept here, so they work without Metrolist's library. */
+const day = (t: number) => new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
+const power = (): Item[] => powerSongs(legacy.rides()).map(s => ({ id: s.id, title: s.title, sub: `${s.best} W on ${day(s.ride)}`, art: bike.songArt(s.id), song: true }));
+const playPower = (order: (ids: string[]) => string[]) => bike.musicDo('list', JSON.stringify(order(power().map(i => i.id))));
+/** The power song on the summary of a ride. */
+export function powerCard(r: RideSummary): string {
+  const s = powerSong(r); if (!s) return '';
+  return `<button class="press psong" data-powered="${esc(s.id)}" aria-label="Play your power song">${cover({ art: bike.songArt(s.id) })}<div><em>Power song</em><b>${esc(s.title)}</b><span>${esc(s.artist)}</span></div><div class="pw"><b>${s.best} W</b><span>strongest minute</span></div><i class="pl">${icon('go')}</i></button>`;
+}
+
 /* ---- drawing ---- */
 const cover = (i: { art: string }, cls = '') => `<i class="cov ${cls}">${icon('note')}${i.art ? `<img src="${esc(i.art)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</i>`;
-const card = (i: Item) => `<button class="cd press" ${i.song ? 'data-play' : 'data-open'}="${esc(i.id)}">${cover(i)}<b>${esc(i.title)}</b><span>${esc(i.sub)}</span></button>`;
-const row = (i: Item) => `<button class="sg press${now.song && i.song && i.title === now.song.title ? now.song.playing ? ' on' : ' on held' : ''}" ${i.song ? 'data-play' : 'data-open'}="${esc(i.id)}">${cover(i)}<div><b>${esc(i.title)}</b><span>${esc(i.sub)}</span></div><em><u></u><u></u><u></u></em></button>`;
+const card = (i: Item, power?: unknown) => `<button class="cd press" ${power === true ? 'data-power' : i.song ? 'data-play' : 'data-open'}="${esc(i.id)}">${cover(i)}<b>${esc(i.title)}</b><span>${esc(i.sub)}</span></button>`;
+const row = (i: Item, power?: unknown) => `<button class="sg press${now.song && i.song && i.title === now.song.title ? now.song.playing ? ' on' : ' on held' : ''}" ${power === true ? 'data-power' : i.song ? 'data-play' : 'data-open'}="${esc(i.id)}">${cover(i)}<div><b>${esc(i.title)}</b><span>${esc(i.sub)}</span></div><em><u></u><u></u><u></u></em></button>`;
 const blank = (n: number, cls: string) => Array.from({ length: n }, () => `<div class="${cls} wait"><i class="cov"></i><b></b></div>`).join('');
 const sorry = (id: string) => `<p class="note">That did not load. Check the Wi-Fi, then try again.</p><button class="btn mbtn" data-again="${esc(id)}">Try again</button>`;
 const shuffled = (i: Item) => i.id.endsWith('/__shuffle__');
 
 function folder(f: { id: string; title: string; sub: string; art: string }): string {
   const all = want(f.id), list = all?.filter(i => !shuffled(i)), mix = all?.find(shuffled), first = list?.find(i => i.song);
-  return `<div class="fold">${cover({ art: f.art || list?.[0]?.art || '' }, 'big')}<div><h2>${esc(f.title)}</h2><p>${esc(f.sub || (list?.length ? `${list.length} ${first ? 'songs' : 'in here'}` : ''))}</p>${first ? `<button class="btn main mbtn" data-play="${esc(first.id)}">Play</button>${mix ? `<button class="btn mbtn" data-play="${esc(mix.id)}">Shuffle</button>` : ''}` : ''}</div></div>`
-    + (all === undefined ? blank(5, 'sg') : all === null ? sorry(f.id) : list!.length ? list!.map(row).join('') : '<p class="note">Nothing in here yet.</p>');
+  return `<div class="fold">${cover({ art: f.art || list?.[0]?.art || '' }, 'big')}<div><h2>${esc(f.title)}</h2><p>${esc(f.sub || (list?.length ? `${list.length} ${first ? list.length === 1 ? 'song' : 'songs' : 'in here'}` : ''))}</p>${first && f.id === POWER ? `<button class="btn main mbtn" data-power="">Play</button><button class="btn mbtn" data-power="?">Shuffle</button>` : first ? `<button class="btn main mbtn" data-play="${esc(first.id)}">Play</button>${mix ? `<button class="btn mbtn" data-play="${esc(mix.id)}">Shuffle</button>` : ''}` : ''}</div></div>`
+    + (all === undefined ? blank(5, 'sg') : all === null ? sorry(f.id) : list!.length ? list!.map(i => row(i, f.id === POWER)).join('') : f.id === POWER ? '<p class="note">Ride with music on. The song of your strongest minute lands here after every ride.</p>' : '<p class="note">Nothing in here yet.</p>');
 }
 function forYou(): string {
   const picks = want(HOME), lately = want(HISTORY)?.filter(i => !shuffled(i)) ?? [];
-  return (lately.length ? `<h3>Played lately</h3><div class="shelf">${lately.slice(0, 15).map(card).join('')}</div>` : '')
-    + `<h3>Picked for you</h3>` + (picks === undefined ? `<div class="covs">${blank(10, 'cd')}</div>` : !picks?.length ? sorry(HOME) : `<div class="covs">${picks.filter(i => !shuffled(i)).map(card).join('')}</div>`);
+  const strong = power();
+  return (strong.length ? `<h3>Power songs</h3><div class="shelf">${strong.slice(0, 15).map(i => card(i, true)).join('')}</div>` : '') + (lately.length ? `<h3>Played lately</h3><div class="shelf">${lately.slice(0, 15).map(i => card(i)).join('')}</div>` : '')
+    + `<h3>Picked for you</h3>` + (picks === undefined ? `<div class="covs">${blank(10, 'cd')}</div>` : !picks?.length ? sorry(HOME) : `<div class="covs">${picks.filter(i => !shuffled(i)).map(i => card(i)).join('')}</div>`);
 }
 function yours(): string {
   const lists = want('auto:playlists');
   return `<div class="folds">${FOLDERS.map(([id, t]) => `<button class="press" data-open="${id}">${esc(t)}</button>`).join('')}</div>`
-    + (lists?.length ? `<h3>Your playlists</h3><div class="covs">${lists.map(card).join('')}</div>` : '<h3>Your own playlists</h3><p class="note">Sign in inside Metrolist and your YouTube Music library shows up here.</p>')
+    + (lists?.length ? `<h3>Your playlists</h3><div class="covs">${lists.map(i => card(i)).join('')}</div>` : '<h3>Your own playlists</h3><p class="note">Sign in inside Metrolist and your YouTube Music library shows up here.</p>')
     + `<button class="btn mbtn" data-app="com.metrolist.music">Open Metrolist</button>`;
 }
 function results(): string {
   if (!words) return `<h3>Try one of these</h3><div class="folds">${[...new Set([...(json<string[]>(bike.pref('music_finds')) ?? []), ...STARTERS])].slice(0, 6).map(w => `<button class="press" data-find="${esc(w)}">${esc(w)}</button>`).join('')}</div>`;
-  const r = want('find:' + words); return r === undefined ? blank(5, 'sg') : r === null ? sorry('find:' + words) : r.length ? r.map(row).join('') : `<p class="note">Nothing found for \u201c${esc(words)}\u201d.</p>`;
+  const r = want('find:' + words); return r === undefined ? blank(5, 'sg') : r === null ? sorry('find:' + words) : r.length ? r.map(i => row(i)).join('') : `<p class="note">Nothing found for \u201c${esc(words)}\u201d.</p>`;
 }
 
 /** The right-hand side. */
@@ -140,10 +153,12 @@ function find(w: string): void {
   go(() => { words = w; });
 }
 document.addEventListener('click', e => {
-  const t = (e.target as Element).closest<HTMLElement>('[data-mus],[data-mtab],[data-open],[data-play],[data-find],[data-again]'); if (!t) return; const d = t.dataset;
+  const t = (e.target as Element).closest<HTMLElement>('[data-mus],[data-mtab],[data-open],[data-play],[data-find],[data-again],[data-power],[data-powered]'); if (!t) return; const d = t.dataset;
   if (d.mtab) go(() => { tab = d.mtab as Tab; });
   else if (d.find) find(d.find);
   else if (d.again) go(() => { got.delete(d.again!); forget(d.again!); });
+  else if (d.power !== undefined) { playPower(d.power === '?' ? shuffle : ids => d.power ? from(ids, d.power) : ids); t.classList.add('on'); delete el('#mBody').dataset.h; }
+  else if (d.powered) bike.musicDo('list', JSON.stringify([d.powered]));
   else if (d.play) { bike.musicDo('id', d.play); t.classList.add('on'); delete el('#mBody').dataset.h; }
   else if (d.open) { const i = [...got.values()].flatMap(l => l ?? []).find(x => x.id === d.open); go(() => path.push({ id: d.open!, title: i?.title ?? FOLDERS.find(f => f[0] === d.open)?.[1] ?? '', sub: i?.sub ?? '', art: i?.art ?? '' })); }
   else ({ toggle: () => bike.musicDo(now.song?.playing ? 'pause' : 'play', ''), play: () => bike.musicDo('play', ''), next: () => bike.musicDo('next', ''), prev: () => bike.musicDo('prev', ''), like: () => bike.musicDo('TOGGLE_LIKE', ''),

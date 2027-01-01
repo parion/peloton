@@ -56,7 +56,9 @@ public class RideService extends Service {
             Ride r = ride;
             if (r != null) {
                 r.hr(hr != null && hr.live() ? hr.bpm : 0);   // record this second's heart rate
+                Music.Track song = music.track; r.song(song);
                 int before = r.n; r.second();
+                if (song != null && r.n != before && r.n % 10 == 0) music.keepCover(song);
                 if (r.n != before && r.n % 10 == 0) disk.execute(() -> save(r, false));
                 if (r.n != before && r.session != null && MainActivity.live != null) MainActivity.live.js("window.PelotonOS&&PelotonOS.tick()");   // drives the session behind other apps too, where the page's own timers are slowed
             }

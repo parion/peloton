@@ -4,14 +4,17 @@
   python3 companion/server.py            only this computer can reach it (enough over the USB cable)
   python3 companion/server.py --lan      the bike can reach it over Wi-Fi
 
-Every request and answer is signed with the key in data/key (see scripts/pair-companion.sh). Nothing is encrypted,
-so this belongs on a home network and not on the internet. Standard library only.
+scripts/install-companion.sh starts it with the computer. Every request and answer is signed with the key in the data
+folder (see scripts/pair-companion.sh). Nothing is encrypted, so this belongs on a home network and not on the internet.
+With --lan it also answers when the bike calls out to the whole network, so a new address for this computer does not
+break the backup. Standard library only.
 """
-import argparse, contextlib, hashlib, hmac, json, pathlib, re, secrets, sqlite3, time
+import argparse, contextlib, hashlib, hmac, json, pathlib, re, secrets, socketserver, sqlite3, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MAX_BODY = 20 * 1024 * 1024
 STATES_KEPT = 50
+DATA = pathlib.Path.home() / ".local/share/switchback"   # outside the project, so cleaning that up cannot take the rides along
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS rides(id INTEGER PRIMARY KEY, rider TEXT NOT NULL, doc TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS states(at INTEGER PRIMARY KEY AUTOINCREMENT, saved INTEGER NOT NULL, doc TEXT NOT NULL);
@@ -90,6 +93,22 @@ class Handler(BaseHTTPRequestHandler):
         return None
 
 
+class Finder(socketserver.BaseRequestHandler):
+    """The bike sends "switchback? <random>" to everyone. Only the holder of the key can give the right answer."""
+    def handle(self):
+        data, sock = self.request
+        m = re.fullmatch(rb"switchback\? ([0-9a-f]{32})", data)
+        if m:
+            port = str(self.server.web_port)
+            sock.sendto(f"{port} {sign(self.server.key, 'here', m[1].decode(), port)}".encode(), self.client_address)
+
+
+def make_finder(host, port, web):
+    finder = socketserver.UDPServer((host, port), Finder)
+    finder.key, finder.web_port = web.key, web.server_address[1]
+    return finder
+
+
 def make_server(host, port, folder):
     server = ThreadingHTTPServer((host, port), Handler)
     server.key, server.file = load_key(folder), folder / "companion.db"
@@ -103,8 +122,11 @@ if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("--lan", action="store_true", help="let other devices on the network connect")
     a.add_argument("--port", type=int, default=8787)
-    a.add_argument("--data", type=pathlib.Path, default=pathlib.Path(__file__).resolve().parent / "data")
+    a.add_argument("--data", type=pathlib.Path, default=DATA)
     o = a.parse_args()
     host = "0.0.0.0" if o.lan else "127.0.0.1"
-    print(f"Companion on {host}:{o.port}", flush=True)
-    make_server(host, o.port, o.data).serve_forever()
+    web = make_server(host, o.port, o.data)
+    if o.lan:
+        threading.Thread(target=make_finder(host, o.port, web).serve_forever, daemon=True).start()
+    print(f"Companion on {host}:{o.port}, rides in {o.data}", flush=True)
+    web.serve_forever()

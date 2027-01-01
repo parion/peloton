@@ -26,7 +26,10 @@
 
 `web/src/shell/music.ts` draws the screen, the small player and the wave. Folder names such as `auto:home` belong to Metrolist, so look there first if a shelf goes empty after an update. `?music=off` and `?music=none` show the empty states in the simulator.
 
+A ride keeps which song played when (`songs` in the ride document), with the strongest full minute of each in watts. `power.ts` turns that into power songs: one from every ride, plus songs with a minute 10% above that ride's average. Only songs Metrolist plays count. Small copies of their covers stay on the tablet in `files/covers` and are not backed up.
+
 ## Data
 
 Rides: SQLite on the tablet (`Store`). Riders and settings: Android preferences named `p`. Both go to the companion. Rider photos are not backed up.
+The companion keeps its data in `~/.local/share/switchback` on the computer. If the bike cannot reach it at the last known address, it calls out to the home network and takes the new address from whoever proves to hold the key.
 The companion signs everything with a shared key but does not encrypt it, so keep it on the home network.

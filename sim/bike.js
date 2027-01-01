@@ -13,8 +13,8 @@
   const sum = r => { const h = r.h.filter(Boolean); return { id: r.id, name: r.name, t: r.w.length, kj: r.w.reduce((a, b) => a + b, 0) / 1000, m: r.m, avgW: avg(r.w), maxW: Math.max(0, ...r.w), avgC: avg(r.c), avgHr: avg(h), maxHr: Math.max(0, ...h), ftp: r.ftp, user: r.user, kg: r.kg }; };
   const kcal = o => { const s = get('pref:sex_' + o.user), rest = .00492 * 3.5 * o.kg * o.t / 60, f = (a, b) => a * 6.12 * o.kj * 1000 / 60 + b * o.t / 60, m = f(1.9, 260), w = f(1.6, 205); return { ...o, kcal: .00492 * (s === 'm' ? m : s === 'f' ? w : (m + w) / 2) + rest, restKcal: rest }; };
   const step = r => { let t = r.w.length; for (let i = 0; i < r.steps.length; i++) { const s = r.steps[i]; if (t < s.d) return { i, left: s.d - t, d: s.d, target: Math.round(r.ftp * (s.a + (s.b - s.a) * t / s.d) / 100), rpm: s.rpm, cue: s.cue }; t -= s.d; } };
-  const full = r => ({ ...sum(r), v: 2, ...(r.session && { session: r.session }), w: r.w, c: r.c, r: r.r, h: r.h, steps: r.steps });
-  setInterval(() => { if (!ride || ride.paused || !bike.live) return; ride.still = !bike.rpm; if (ride.still) return; const w = watts(); ride.w.push(w); ride.c.push(bike.rpm); ride.r.push(bike.res); ride.h.push(hrOn ? bike.hr : 0); ride.m += speed(w, ride.kg + 9); window.PelotonOS?.tick(); }, 1000 / rate);
+  const full = r => ({ ...sum(r), v: 2, ...(r.session && { session: r.session }), w: r.w, c: r.c, r: r.r, h: r.h, steps: r.steps, ...(r.songs?.length && { songs: r.songs.map(s => { const w = r.w.slice(s.at, s.at + s.n); let best = 0; for (let i = 60; i <= w.length; i++) best = Math.max(best, avg(w.slice(i - 60, i))); return { ...s, avg: Math.round(avg(w)), best: Math.round(best) }; }) }) });
+  setInterval(() => { if (!ride || ride.paused || !bike.live) return; ride.still = !bike.rpm; if (ride.still) return; const w = watts(); ride.w.push(w); ride.c.push(bike.rpm); ride.r.push(bike.res); ride.h.push(hrOn ? bike.hr : 0); ride.m += speed(w, ride.kg + 9); const g = !held && SONGS[at], l = ride.songs[ride.songs.length - 1]; if (g) { if (l?.id === g.id && l.at + l.n === ride.w.length - 1) l.n++; else ride.songs.push({ at: ride.w.length - 1, n: 1, id: g.id, title: g.title, artist: g.sub }); } window.PelotonOS?.tick(); }, 1000 / rate);
   const note = (...a) => console.log('[bike]', ...a);
   const tile = (pkg, name) => ({ pkg, name, icon: 'rouvy.svg' });
   // A pretend player. ?music=off starts with nothing playing, ?music=none without Metrolist
@@ -25,9 +25,9 @@
   const say = () => window.PelotonOS?.music(JSON.parse(music.music())), pos = () => held || Date.now() - from, jump = i => { at = (i + SONGS.length) % SONGS.length; from = Date.now(); held = 0; };
   const music = {
     music: () => { const s = SONGS[at]; return JSON.stringify({ installed: Q.get('music') !== 'none', allowed: true, vol, ...(s && { song: { title: s.title, artist: s.sub, own: true, playing: !held, wait: false, dur: 198000, at: pos(), when: Date.now(), art: s.art, tint: ['#5f5125', '#24425f', '#5b2b4f'][at % 3], can: { next: true, prev: true, seek: true, TOGGLE_LIKE: faves.has(at) ? 'Remove from favorites' : 'Add to favorites' } } }) }); },
-    musicDo: (what, arg) => { ({ play: () => { if (at < 0) at = 0; from = Date.now() - held; held = 0; }, pause: () => { held = pos(); }, next: () => jump(at + 1), prev: () => jump(at - 1), seek: () => { from = Date.now() - arg; if (held) held = +arg; }, id: () => jump(Math.max(0, SONGS.findIndex(s => s.id === arg))), volume: () => { vol = Math.max(0, Math.min(1, vol + arg / 15)); }, TOGGLE_LIKE: () => { faves.has(at) ? faves.delete(at) : faves.add(at); } })[what]?.(); setTimeout(say, 80); },
+    musicDo: (what, arg) => { ({ play: () => { if (at < 0) at = 0; from = Date.now() - held; held = 0; }, pause: () => { held = pos(); }, next: () => jump(at + 1), prev: () => jump(at - 1), seek: () => { from = Date.now() - arg; if (held) held = +arg; }, id: () => jump(Math.max(0, SONGS.findIndex(s => s.id === arg))), list: () => jump(Math.max(0, SONGS.findIndex(s => s.id === JSON.parse(arg)[0]))), volume: () => { vol = Math.max(0, Math.min(1, vol + arg / 15)); }, TOGGLE_LIKE: () => { faves.has(at) ? faves.delete(at) : faves.add(at); } })[what]?.(); setTimeout(say, 80); },
     musicBrowse: id => setTimeout(() => PelotonOS.musicItems(id, id === 'auto:home' ? LISTS : id === 'auto:history' ? SONGS.slice(0, 8) : id[0] === 'l' ? [{ id: id + '/__shuffle__', title: 'Shuffle', sub: '', art: '', song: true }, ...SONGS] : []), 300),
-    musicFind: w => setTimeout(() => PelotonOS.musicItems('find:' + w, SONGS), 300), musicAccess: () => note('open notification access'),
+    musicFind: w => setTimeout(() => PelotonOS.musicItems('find:' + w, SONGS), 300), songArt: id => SONGS.find(s => s.id === id)?.art || '', musicAccess: () => note('open notification access'),
   };
   window.Bike = {
     state() {
@@ -36,7 +36,7 @@
       return JSON.stringify(o);
     },
     defaults: j => { def = JSON.parse(j); },
-    begin: j => { if (!ride) ride = { id: Date.now(), name: 'Free ride', steps: [], ftp: 0, kg: 75, user: '', ...JSON.parse(j), w: [], c: [], r: [], h: [], m: 0, paused: false, still: true }; return true; },
+    begin: j => { if (!ride) ride = { id: Date.now(), name: 'Free ride', steps: [], ftp: 0, kg: 75, user: '', ...JSON.parse(j), w: [], c: [], r: [], h: [], songs: [], m: 0, paused: false, still: true }; return true; },
     hr: on => { hrOn = on; }, nudge: by => { if (bike.live) bike.res = Math.max(0, Math.min(90, bike.res + Math.sign(by))); }, trainer: on => { trainer = on; note('Wi-Fi trainer', on); },
     toggle: () => { if (ride) ride.paused = !ride.paused; else Bike.begin(JSON.stringify(def)); },
     end: () => { const r = ride; ride = null; if (!r || r.w.length < 60) return '0'; const a = load(); a[r.id] = full(r); store(a); return '' + r.id; },
@@ -60,7 +60,7 @@
     for (let i = 0; i < 12; i++) {
       const id = Date.now() - [1, 2, 4, 7, 9, 13, 18, 25, 31, 38, 47, 60][i] * 864e5 - i * 3e6, base = 120 + (i * 37 % 12) * 5, n = 1230 + i * 60 % 700;
       const w = Array.from({ length: n }, (_, t) => Math.round(base + 25 * Math.sin(t / 90 + i) + 12 * Math.sin(t / 11)));
-      a[id] = full({ id, name: 'Free ride', user, ftp: 180, kg: 79.4, steps: [], w, c: w.map(() => 85), r: w.map(() => 40), h: w.map(() => 0), m: w.reduce((m, p) => m + speed(p, 88.4), 0) });
+      a[id] = full({ id, name: 'Free ride', user, ftp: 180, kg: 79.4, steps: [], w, c: w.map(() => 85), r: w.map(() => 40), h: w.map(() => 0), songs: [0, 1, 2, 3].map(k => ({ at: k * 240, n: 240, ...(({ id, title, sub }) => ({ id, title, artist: sub }))(SONGS[(i * 2 + k) % SONGS.length]) })), m: w.reduce((m, p) => m + speed(p, 88.4), 0) });
     }
     store(a);
   }

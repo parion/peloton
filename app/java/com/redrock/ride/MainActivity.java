@@ -128,6 +128,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void musicDo(String what, String arg) { RideService s = RideService.live; if (s != null) s.music.act(what, arg); }
         @JavascriptInterface public void musicBrowse(String id) { RideService s = RideService.live; if (s != null) s.music.browse(id); }
         @JavascriptInterface public void musicFind(String words) { RideService s = RideService.live; if (s != null) s.music.find(words); }
+        @JavascriptInterface public String songArt(String id) { RideService s = RideService.live; return s == null ? "" : s.music.songArt(id); }
         @JavascriptInterface public void musicAccess() { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
         @JavascriptInterface public void settings() { startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
         @JavascriptInterface public boolean open(String pkg) {

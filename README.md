@@ -16,7 +16,7 @@ Without VS Code: `scripts/dev.sh scripts/build.sh` runs the same in the containe
 | On the host | |
 |---|---|
 | `scripts/deploy.sh` | installs the build on the bike |
-| `python3 companion/server.py --lan` | receives backups from the bike |
+| `scripts/install-companion.sh` | receives backups from the bike, now and after every login. Data: `~/.local/share/switchback` |
 | `scripts/pair-companion.sh` | connects the bike to the companion, once |
 | `scripts/restore-peloton.sh` | switches Peloton's own software back on and restarts the bike |
 

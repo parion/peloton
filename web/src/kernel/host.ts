@@ -113,6 +113,6 @@ export const os = {
   tiles: () => all().filter(m => !legacy.state().ride || !m.session).map(m => `<button class="app press" data-mod="${m.id}"><span class="sys">${moduleIcon(m)}</span><div>${esc(m.name)}</div></button>`).join(''),
   left: (screen: string) => { if (screen !== 'mod') close(); if (screen !== 'ride') park(); },
   sheetChanged: () => { if (search) { clearInterval(search); search = 0; bike.hrSearch(false); } },
-  music: music.state, musicItems: music.items, musicBack: music.back, start: () => music.start(refresh),
+  music: music.state, musicItems: music.items, musicBack: music.back, powerCard: music.powerCard, start: () => music.start(refresh),
   data: (s: LiveState) => { live(s); music.live(s); const m = open; if (m?.data) guard(m, 'data', () => m.data!(s)); },
 };

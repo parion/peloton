@@ -1,4 +1,4 @@
-import hashlib, http.client, json, pathlib, sys, tempfile, threading, time, unittest
+import hashlib, http.client, json, pathlib, socket, sys, tempfile, threading, time, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import server as companion
@@ -45,6 +45,16 @@ class CompanionTest(unittest.TestCase):
         self.assertEqual(self.call("PUT", "/v1/rides/5", b"nonsense")[0], 400)
         self.assertEqual(self.call("PUT", "/v1/state", b"[]")[0], 400)
         self.assertEqual(self.call("GET", "/v1/other")[0], 404)
+
+    def test_answers_a_call_from_the_bike_and_nothing_else(self):
+        f = companion.make_finder("127.0.0.1", 0, self.s); threading.Thread(target=f.serve_forever, daemon=True).start()
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.settimeout(3); nonce = "0123456789abcdef" * 2
+            s.sendto(b"hello", f.server_address); s.sendto(f"switchback? {nonce}".encode(), f.server_address)
+            port, sig = s.recv(200).decode().split(" ")
+        f.shutdown(); f.server_close()
+        self.assertEqual(int(port), self.s.server_address[1])
+        self.assertEqual(sig, companion.sign(self.s.key, "here", nonce, port))
 
 
 if __name__ == "__main__":

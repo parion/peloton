@@ -25,6 +25,7 @@ import android.os.Parcelable;
 import android.os.Process;
 import android.support.v4.media.MediaBrowserCompat;
 import android.support.v4.os.ResultReceiver;
+import android.util.Base64;
 import android.util.Log;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -55,12 +56,18 @@ final class Music {
     private final List<Runnable> waiting = new ArrayList<>();
     private boolean listening;
     private volatile String state = "{}";
+    /** A song Metrolist is playing right now. id is YouTube's, key also changes with the place in the queue. */
+    static final class Track { final String id, key, title, artist; Track(String id, String key, String title, String artist) { this.id = id; this.key = key; this.title = title; this.artist = artist; } }
+    volatile Track track;
+    private final java.io.File covers;
+    private int listRun;
     private volatile Bitmap cover; private volatile Uri coverUri;
     private volatile String coverKey = ""; private volatile int tint = 0xFF4D5351;
 
     Music(Context c) {
         ctx = c; access = new ComponentName(c, MusicAccess.class);
         sessions = c.getSystemService(MediaSessionManager.class); audio = c.getSystemService(AudioManager.class);
+        covers = new java.io.File(c.getFilesDir(), "covers"); covers.mkdirs();
         main.post(this::look);
     }
 
@@ -130,6 +137,7 @@ final class Music {
             JSONObject o = new JSONObject().put("installed", installed()).put("allowed", allowed()).put("vol", volume());
             MediaController c = now; MediaMetadata m = c == null ? null : c.getMetadata(); PlaybackState s = c == null ? null : c.getPlaybackState();
             String title = m == null ? "" : str(m, MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
+            track = title.isEmpty() || !c.getPackageName().equals(PKG) || s == null || s.getState() != PlaybackState.STATE_PLAYING ? null : trackOf(m, title);
             if (!title.isEmpty()) {
                 String uri = str(m, MediaMetadata.METADATA_KEY_ALBUM_ART_URI, MediaMetadata.METADATA_KEY_ART_URI, MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI);
                 Bitmap b = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART); if (b == null) b = m.getBitmap(MediaMetadata.METADATA_KEY_ART);
@@ -145,6 +153,14 @@ final class Music {
             state = o.toString(); tell("music", state);
         } catch (JSONException e) { Log.w("RedRock", "music", e); }
     }
+    private static final String SONG = "auto:song:", QUEUED = "auto:queue:";   // ids in Metrolist's library; the last part is YouTube's id in base64
+    private static Track trackOf(MediaMetadata m, String title) {
+        String key = str(m, MediaMetadata.METADATA_KEY_MEDIA_ID), id = key;
+        try { if (key.startsWith(QUEUED)) id = new String(Base64.decode(key.substring(key.lastIndexOf(':') + 1), Base64.URL_SAFE), java.nio.charset.StandardCharsets.UTF_8); } catch (IllegalArgumentException e) { id = ""; }
+        return id.isEmpty() ? null : new Track(id, key, title, str(m, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE));
+    }
+    private static String code(String id) { return Base64.encodeToString(id.getBytes(java.nio.charset.StandardCharsets.UTF_8), Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP); }
+
     private static JSONObject actions(PlaybackState s) throws JSONException {
         JSONObject o = new JSONObject(); if (s == null) return o;
         long a = s.getActions();
@@ -167,6 +183,24 @@ final class Music {
             int t = tintOf(x); main.post(() -> { if (key.equals(coverKey) && t != tint) { tint = t; publish(); } });
         }); } catch (java.util.concurrent.RejectedExecutionException ignored) { }
     }
+    private java.io.File coverFile(String id) { return new java.io.File(covers, code(id) + ".jpg"); }
+    /** Keeps a small copy of the cover of a song that was ridden to, because Metrolist only hands out covers it showed recently. */
+    void keepCover(Track t) {
+        java.io.File f = coverFile(t.id); String key = coverKey; if (f.exists() || !key.startsWith(PKG + "|" + t.title + "|")) return;
+        Bitmap b = cover; Uri u = coverUri;
+        try { work.execute(() -> {
+            Bitmap x = b; if (x == null && u != null) try (InputStream in = ctx.getContentResolver().openInputStream(u)) { x = BitmapFactory.decodeStream(in); } catch (Exception e) { Log.w("RedRock", "cover", e); }
+            if (x == null) return;
+            if (x.getConfig() == Bitmap.Config.HARDWARE) x = x.copy(Bitmap.Config.ARGB_8888, false);
+            int side = Math.min(x.getWidth(), x.getHeight()); x = Bitmap.createScaledBitmap(Bitmap.createBitmap(x, (x.getWidth() - side) / 2, (x.getHeight() - side) / 2, side, side), 288, 288, true);
+            java.io.File part = new java.io.File(f.getPath() + ".tmp");
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(part)) { x.compress(Bitmap.CompressFormat.JPEG, 85, o); } catch (java.io.IOException e) { Log.w("RedRock", "cover", e); return; }
+            part.renameTo(f);
+        }); } catch (java.util.concurrent.RejectedExecutionException ignored) { }
+    }
+    /** The address of a kept cover, or nothing. */
+    String songArt(String id) { return coverFile(id).exists() ? "https://art.local/song?id=" + Uri.encode(id) : ""; }
+
     /** The cover's strongest colour, dark enough for white text. */
     private static int tintOf(Bitmap b) {
         Bitmap soft = b.getConfig() == Bitmap.Config.HARDWARE ? b.copy(Bitmap.Config.ARGB_8888, false) : b, s = Bitmap.createScaledBitmap(soft, 24, 24, true);
@@ -187,6 +221,7 @@ final class Music {
                 Bitmap b = cover; if (b == null) return null;
                 ByteArrayOutputStream o = new ByteArrayOutputStream(); b.compress(Bitmap.CompressFormat.JPEG, 90, o); return new ByteArrayInputStream(o.toByteArray());
             }
+            if ("/song".equals(page.getPath())) return new java.io.FileInputStream(coverFile(page.getQueryParameter("id")));
             Uri u = Uri.parse(page.getQueryParameter("u"));
             return ART.equals(u.getAuthority()) ? ctx.getContentResolver().openInputStream(u) : null;
         } catch (Exception e) { return null; }
@@ -199,10 +234,31 @@ final class Music {
         try {
             if (what.equals("look")) { look(); return; }
             if (what.equals("volume")) { int v = audio.getStreamVolume(AudioManager.STREAM_MUSIC) + (arg.startsWith("-") ? -1 : 1); audio.setStreamVolume(AudioManager.STREAM_MUSIC, Math.max(0, Math.min(audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC), v)), 0); publish(); return; }
+            if (what.equals("list")) { JSONArray ids = new JSONArray(arg); int run = ++listRun; connected(() -> playList(ids, 0, run)); return; }
+            if (what.equals("id") || what.equals("find")) listRun++;
             if (what.equals("id") || what.equals("find") || now == null) { connected(() -> run(new MediaController(ctx, browser.getSessionToken()), what, arg)); return; }
             run(now, what, arg);
         } catch (Exception e) { Log.w("RedRock", "music " + what, e); }
     }); }
+    /** Plays songs by YouTube id, in order. Metrolist takes one to start with and the others are added to its queue once that one is on.
+     *  A song it does not know any more is skipped. */
+    private void playList(JSONArray ids, int first, int run) {
+        if (run != listRun || first >= ids.length()) return;
+        Track old = track; String before = old == null ? "" : old.key;
+        MediaController c = new MediaController(ctx, browser.getSessionToken()); c.getTransportControls().playFromMediaId(SONG + code(ids.optString(first)), null);
+        long until = android.os.SystemClock.uptimeMillis() + 12000;
+        main.postDelayed(new Runnable() {
+            int next = first + 1;
+            @Override public void run() {
+                if (run != listRun) return;
+                Track t = track; boolean on = next > first + 1 || t != null && !t.key.equals(before) && t.id.equals(ids.optString(first));
+                if (!on) { if (android.os.SystemClock.uptimeMillis() > until) connected(() -> playList(ids, first + 1, run)); else main.postDelayed(this, 200); return; }
+                if (next >= ids.length()) return;
+                Bundle b = new Bundle(); b.putString("androidx.media.PlaybackStateCompat.Extras.KEY_MEDIA_ID", SONG + code(ids.optString(next++)));
+                c.getTransportControls().sendCustomAction("ADD_TO_QUEUE", b); main.postDelayed(this, 150);
+            }
+        }, 200);
+    }
     private void run(MediaController c, String what, String arg) {
         MediaController.TransportControls t = c.getTransportControls();
         switch (what) {

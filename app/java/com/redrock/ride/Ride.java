@@ -25,6 +25,11 @@ final class Ride {
     private volatile int curHr;
     private double accW, accC, accR; private int acc;
 
+    /** A stretch of the ride with one song playing: n seconds from second "at" on. */
+    private static final class Song { final String id, title, artist; final int at; int n; Song(String id, String title, String artist, int at) { this.id = id; this.title = title; this.artist = artist; this.at = at; } }
+    private final java.util.List<Song> songs = new java.util.ArrayList<>();
+    private volatile Music.Track playing;
+
     /** A new ride, or one picked up again from its saved document (then "id" and the samples are there). */
     Ride(JSONObject o) {
         startedAt = o.optLong("id", System.currentTimeMillis());
@@ -37,6 +42,8 @@ final class Ride {
         user = o.optString("user", "");
         JSONArray a = o.optJSONArray("w"), b = o.optJSONArray("c"), d = o.optJSONArray("r"), e = o.optJSONArray("h");
         if (a != null) { for (int i = 0; i < Math.min(a.length(), MAX); i++) add(a.optInt(i), b.optInt(i), d.optInt(i), e.optInt(i)); metres = o.optDouble("m", metres); }
+        JSONArray g = o.optJSONArray("songs");
+        for (int i = 0; g != null && i < g.length(); i++) { JSONObject s = g.optJSONObject(i); Song x = new Song(s.optString("id"), s.optString("title"), s.optString("artist"), s.optInt("at")); x.n = Math.min(s.optInt("n"), n - x.at); if (x.n > 0) songs.add(x); }
     }
 
     private void add(double p, double cad, double res, int bpm) {
@@ -60,6 +67,27 @@ final class Ride {
     /** Current heart rate from the strap, sampled once per second by the service. 0 = no strap. */
     void hr(int bpm) { curHr = bpm; }
 
+    /** The song playing now, or null. */
+    void song(Music.Track t) { playing = t; }
+
+    private void addSong() {
+        Music.Track t = playing; if (t == null) return;
+        Song l = songs.isEmpty() ? null : songs.get(songs.size() - 1);
+        if (l == null || !l.id.equals(t.id) || l.at + l.n != n - 1) songs.add(l = new Song(t.id, t.title, t.artist, n - 1));
+        l.n++;
+    }
+
+    /** Every song with its average and its strongest full minute in watts, 0 when it did not last a minute. */
+    private JSONArray songs() throws JSONException {
+        JSONArray out = new JSONArray();
+        for (Song s : songs) {
+            long all = 0, minute = 0, best = 0;
+            for (int i = 0; i < s.n; i++) { int p = w[s.at + i]; all += p; minute += p; if (i >= 60) minute -= w[s.at + i - 60]; if (i >= 59) best = Math.max(best, minute); }
+            out.put(new JSONObject().put("at", s.at).put("n", s.n).put("id", s.id).put("title", s.title).put("artist", s.artist).put("avg", Math.round(all / (double) s.n)).put("best", Math.round(best / 60.0)));
+        }
+        return out;
+    }
+
     synchronized void second() {
         if (acc == 0) { still = true; return; }          // no fresh sensor data: never invent a sample
         double p = accW / acc, cad = accC / acc, res = accR / acc;
@@ -68,7 +96,7 @@ final class Ride {
         idle = cad < 1 ? idle + 1 : 0;
         still = idle >= 3 || (n == 0 && cad < 1);
         if (still || n >= MAX) return;
-        add(p, cad, res, curHr);
+        add(p, cad, res, curHr); addSong();
     }
 
     /** Flat-road speed estimate in m/s for a given power. */
@@ -109,6 +137,7 @@ final class Ride {
         JSONObject o = summary(); JSONArray a = new JSONArray(), b = new JSONArray(), d = new JSONArray(), e = new JSONArray();
         for (int i = 0; i < n; i++) { a.put(w[i]); b.put(c[i]); d.put(r[i]); e.put(h[i]); }
         if (session != null) o.put("session", session);
+        if (!songs.isEmpty()) o.put("songs", songs());
         return o.put("w", a).put("c", b).put("r", d).put("h", e).put("steps", steps);
     }
 }
